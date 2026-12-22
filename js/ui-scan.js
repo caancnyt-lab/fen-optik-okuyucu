@@ -1,7 +1,7 @@
 import { Camera } from "./camera.js";
 import * as omr from "./omr.js";
 
-const STABLE_FRAMES = 6;
+const STABLE_FRAMES = 3;
 
 export function init(ctx) {
   const $ = (id) => document.getElementById(id);
@@ -41,52 +41,67 @@ export function init(ctx) {
     return c;
   }
 
-  function drawQuad(corners, scale, color) {
-    overlay.width = video.videoWidth; overlay.height = video.videoHeight;
-    const g = overlay.getContext("2d");
-    g.clearRect(0, 0, overlay.width, overlay.height);
-    if (!corners) return;
-    g.strokeStyle = color; g.lineWidth = Math.max(3, overlay.width / 200);
-    g.beginPath();
-    corners.forEach((p, i) => (i ? g.lineTo(p.x / scale, p.y / scale) : g.moveTo(p.x / scale, p.y / scale)));
-    g.closePath(); g.stroke();
+  // Forma uygun hedef çerçevesi (video'ya göre normalize) ve 4 köşe arama kutusu [tl, tr, br, bl]
+  function guideRegions() {
+    const [W, H] = omr.canvasSize(ctx.layout), va = video.videoWidth / video.videoHeight, a = W / H;
+    let gh = 0.88, gw = (gh * a) / va;
+    if (gw > 0.9) { gw = 0.9; gh = (gw * va) / a; }
+    const x0 = (1 - gw) / 2, y0 = (1 - gh) / 2, x1 = x0 + gw, y1 = y0 + gh;
+    const hx = 0.18 * gw, hy = 0.18 * gh; // dar baskılar için geniş/rahat kutular
+    const box = (cx, cy) => [Math.max(0, cx - hx), Math.max(0, cy - hy), Math.min(1, cx + hx), Math.min(1, cy + hy)];
+    return [box(x0, y0), box(x1, y0), box(x1, y1), box(x0, y1)];
+  }
+
+  function drawTargets(regions, found, valid) {
+    const w = (overlay.width = video.videoWidth), h = (overlay.height = video.videoHeight), g = overlay.getContext("2d");
+    g.clearRect(0, 0, w, h);
+    g.lineWidth = Math.max(3, w / 220);
+    regions.forEach(([x0, y0, x1, y1], i) => {
+      g.strokeStyle = found?.[i] ? "#16a34a" : valid === false && found ? "#f59e0b" : "#ffffff";
+      g.setLineDash(found?.[i] ? [] : [10, 8]);
+      g.strokeRect(x0 * w, y0 * h, (x1 - x0) * w, (y1 - y0) * h);
+      if (found?.[i]) { g.fillStyle = "rgba(22,163,74,.25)"; g.fillRect(x0 * w, y0 * h, (x1 - x0) * w, (y1 - y0) * h); }
+    });
+    g.setLineDash([]);
   }
 
   function tick() {
     if (!active || mode !== "camera" || busy) return;
     if (!ctx.cvReady || !cam.ready) { say(ctx.cvReady ? "Kamera hazırlanıyor…" : "OpenCV yükleniyor, lütfen bekleyin…"); return schedule(); }
-    const c = grab(720), scale = c.width / video.videoWidth, src = window.cv.imread(c);
+    const c = grab(720), scale = c.width / video.videoWidth, src = window.cv.imread(c), regions = guideRegions();
     let det;
-    try { det = omr.detectMarkers(src, ctx.layout); } finally { src.delete(); }
+    try { det = omr.detectMarkers(src, ctx.layout, { regions }); } finally { src.delete(); }
+    const nFound = (det.found || []).filter(Boolean).length;
     if (det.corners) {
       const thr = 0.012 * c.width;
       const moved = last ? Math.max(...det.corners.map((p, i) => Math.hypot(p.x - last[i].x, p.y - last[i].y))) : Infinity;
       stable = moved < thr ? stable + 1 : 1;
       last = det.corners;
-      drawQuad(det.corners, scale, stable >= STABLE_FRAMES ? "#16a34a" : "#f59e0b");
-      if (stable >= STABLE_FRAMES) { say("Okunuyor…", "good"); return capture(); }
-      say(`Köşeler algılandı, sabit tutun… (${stable}/${STABLE_FRAMES})`);
+      drawTargets(regions, det.found, true);
+      if (stable >= STABLE_FRAMES) { say("Okunuyor…", "good"); return capture(regions); }
+      say(`4 köşe tamam, sabit tutun… (${stable}/${STABLE_FRAMES})`, "good");
     } else {
-      stable = 0; last = null; drawQuad(null, 1);
-      say("Dört köşe işaretçisi aranıyor…");
+      stable = 0; last = null;
+      drawTargets(regions, det.found, false);
+      say(nFound === 4 ? "Köşeler düzgün dikdörtgen oluşturmuyor; formu düz tutun." : `Köşe kareleri kutulara oturtun (${nFound}/4)`);
     }
     schedule();
   }
 
-  function capture() {
+  function capture(regions) {
     if (!cam.ready) return;
     busy = true;
     const frame = grab(2400);
     setTimeout(() => {
-      const r = runPipeline(frame);
+      const r = runPipeline(frame, regions ? { regions } : {});
       busy = false;
       if (r.error) { say(r.error, "err"); stable = 0; schedule(); } else { finish(r); }
     }, 30);
   }
 
-  function runPipeline(canvas) {
+  function runPipeline(canvas, opts = {}) {
     const src = window.cv.imread(canvas);
-    try { return omr.process(src, ctx.layout); } catch (e) { return { error: "Okuma hatası: " + e.message }; } finally { src.delete(); }
+    try { return omr.process(src, ctx.layout, opts); } catch (e) { return { error: "Okuma hatası: " + e.message }; } finally { src.delete(); }
   }
 
   function finish(r) {
@@ -97,7 +112,7 @@ export function init(ctx) {
   $("btn-shoot").onclick = () => {
     if (!ctx.cvReady) return say("OpenCV henüz yüklenmedi.", "err");
     if (!cam.ready || busy) return;
-    say("Okunuyor…"); capture();
+    say("Okunuyor…"); capture(null);
   };
 
   $("file-input").onchange = (ev) => {
