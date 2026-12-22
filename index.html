@@ -23,6 +23,16 @@
 <main>
   <!-- 1. Sınav ve cevap anahtarı -->
   <section id="screen-exam" class="screen">
+    <div class="card" id="exam-list-card">
+      <h2>Kayıtlı Sınavlarım <small id="exam-count"></small></h2>
+      <div id="exam-list" class="exam-list"></div>
+      <button id="btn-new-exam" class="btn btn-secondary" type="button">+ Yeni Sınav</button>
+      <div id="cloud-exam" class="cloud-row" hidden>
+        <button id="btn-exam-restore" class="btn btn-link" type="button">☁ Google'dan Geri Yükle</button>
+        <button id="btn-exam-backup" class="btn btn-link" type="button">☁ Tümünü Yedekle</button>
+      </div>
+      <p id="exam-cloud-msg" class="hint"></p>
+    </div>
     <div class="card">
       <label>Sınav Adı <input id="exam-name" type="text" placeholder="Örn. Fen 1. Yazılı" autocomplete="off"></label>
       <div class="row2">
@@ -175,6 +185,7 @@
       <p id="cfg-status" class="hint"></p>
       <p class="hint">Bilgiler yalnızca bu cihazın tarayıcısında saklanır.</p>
     </div>
+    <p id="app-version" class="version">Sürüm: v7</p>
   </section>
 </main>
 

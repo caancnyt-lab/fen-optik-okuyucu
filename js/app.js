@@ -25,8 +25,8 @@ async function main() {
       if (!r.ok) throw new Error(f);
       return r.json();
     }));
+    ctx.form = ctx.exam.form;
     ctx.layouts = { yatay, dikey };
-    ctx.form = store.loadForm();
     ctx.layout = ctx.layouts[ctx.form];
   } catch {
     setPill("layout dosyası okunamadı", "pill-err");
@@ -35,10 +35,18 @@ async function main() {
     return;
   }
 
-  const syncFormButtons = () => document.querySelectorAll("[data-form]").forEach((b) => b.classList.toggle("on", b.dataset.form === ctx.form));
-  ctx.setForm = (f) => { ctx.form = f; ctx.layout = ctx.layouts[f]; store.saveForm(f); syncFormButtons(); };
-  document.querySelectorAll("[data-form]").forEach((b) => (b.onclick = () => ctx.setForm(b.dataset.form)));
-  syncFormButtons();
+  const syncFormButtons = () => document.querySelectorAll("[data-form]").forEach((b) => {
+    const on = b.dataset.form === ctx.form;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  ctx.setForm = (f, persist = true) => {
+    if (!ctx.layouts[f]) f = "dikey";
+    ctx.form = f; ctx.layout = ctx.layouts[f]; store.saveForm(f); syncFormButtons();
+    if (persist && ctx.exam.form !== f) { ctx.exam.form = f; store.saveExam(ctx.exam); ctx.examChanged?.(); }
+  };
+  document.querySelectorAll("[data-form]").forEach((b) => b.addEventListener("click", () => ctx.setForm(b.dataset.form)));
+  ctx.setForm(ctx.form === "yatay" ? "yatay" : "dikey", false);
 
   const screens = {};
   const hooks = {};

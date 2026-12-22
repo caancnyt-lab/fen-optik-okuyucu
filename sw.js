@@ -1,4 +1,4 @@
-const CACHE = "optik-v6";
+const CACHE = "optik-v7";
 const OPENCV = "https://docs.opencv.org/4.x/opencv.js";
 const SHELL = ["./", "index.html", "style.css", "manifest.json", "layout.json", "layout-dikey.json",
   "js/app.js", "js/storage.js", "js/cv-loader.js", "js/omr.js", "js/grading.js",
@@ -25,10 +25,11 @@ self.addEventListener("fetch", (e) => {
       return res;
     })));
   } else if (sameOrigin) {
-    e.respondWith(fetch(req).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(req, copy));
+    // Network-First: güncel sürümü ağdan çek, yalnızca çevrimdışıysa önbellekten ver.
+    e.respondWith(fetch(req, { cache: "no-cache" }).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
       return res;
-    }).catch(() => caches.match(req)));
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) =>
+      hit || (req.mode === "navigate" ? caches.match("index.html") : undefined))));
   }
 });

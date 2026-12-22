@@ -35,6 +35,24 @@ export async function refreshRoster() {
 
 const arr = (s) => [...(s || "")].map((ch) => (ch === "-" ? "" : ch));
 
+// Kayıtlı sınavların Google E-Tablolar yedeği (Sinavlar sekmesi)
+const examPayload = (e) => ({ id: e.id, name: e.name, date: e.date, count: e.count, form: e.form, classes: e.classes, key: e.key, updated: e.updated });
+export async function backupExam(e) {
+  const d = await call({ action: "saveExam", exam: examPayload(e) });
+  if (!d.ok) throw new Error(d.message || d.status);
+  return d;
+}
+export async function restoreExams() {
+  const d = await call({ action: "listExams" });
+  if (!d.ok) throw new Error(d.message || d.status);
+  return { added: store.mergeExams(d.exams || []), total: (d.exams || []).length };
+}
+export async function deleteRemoteExam(id) {
+  const d = await call({ action: "deleteExam", id });
+  if (!d.ok) throw new Error(d.message || d.status);
+  return d;
+}
+
 function toPayload(r, extra) {
   return {
     action: "saveResult", ...extra,

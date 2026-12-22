@@ -130,7 +130,7 @@ export function init(ctx) {
     if (sync.configured() && !e.name.trim()) return ctx.toast("Google'a göndermek için Sınav Adı gerekli (Sınav sekmesi).");
     const gd = applyGold(graded.correct, e.count, gold);
     const rec = store.addResult({
-      examName: e.name, className: student?.sinif || (e.classes?.length === 1 ? e.classes[0] : ""), studentName: student ? `${student.ad} ${student.soyad}` : "", date: e.date, count: e.count, number: no,
+      examId: e.id, examName: e.name, className: student?.sinif || (e.classes?.length === 1 ? e.classes[0] : ""), studentName: student ? `${student.ad} ${student.soyad}` : "", date: e.date, count: e.count, number: no,
       answers: answerString(read, e.count), key: Array.from({ length: e.count }, (_, i) => e.key[i] || "-").join(""),
       correct: graded.correct, wrong: graded.wrong, blank: graded.blank, score: gd.score, gold,
       sync: sync.configured() && cfg.auto ? "pending" : "none",
@@ -154,7 +154,7 @@ export function init(ctx) {
       const r = read.q[n];
       if (r.status === "ok") ctx.exam.key[n - 1] = r.value; else skipped.push(n);
     }
-    store.saveExam(ctx.exam);
+    store.saveExam(ctx.exam); ctx.examChanged?.();
     ctx.purpose = "student";
     ctx.toast(skipped.length ? `Anahtar uygulandı. Okunamayan sorular: ${skipped.join(", ")}` : "Cevap anahtarı kâğıttan okundu.");
     ctx.show("exam");
