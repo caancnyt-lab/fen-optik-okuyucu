@@ -1,0 +1,48 @@
+export const OPTS = ["A", "B", "C", "D"];
+export const MAX_Q = 20;
+
+// Doluluk oranlarından (id -> 0..1) soru ve numara okumalarını üretir.
+export function readSheet(fills, thr) {
+  const q = [];
+  for (let n = 1; n <= MAX_Q; n++) {
+    const marks = OPTS.filter((L) => fills[`q${n}${L}`] >= thr);
+    q[n] = { marks, status: marks.length === 1 ? "ok" : marks.length ? "double" : "blank", value: marks.length === 1 ? marks[0] : "" };
+  }
+  const digits = [];
+  for (let c = 1; c <= 3; c++) {
+    const marks = [];
+    for (let d = 0; d < 10; d++) if (fills[`n${c}d${d}`] >= thr) marks.push(d);
+    digits.push({ marks, status: marks.length === 1 ? "ok" : marks.length ? "double" : "blank", value: marks.length === 1 ? String(marks[0]) : "" });
+  }
+  return { q, digits };
+}
+
+// Sonuç: her soru için correct | wrong | blank | double | nokey
+export function grade(read, key, count) {
+  const items = [];
+  let correct = 0, wrong = 0, blank = 0, double = 0;
+  for (let n = 1; n <= count; n++) {
+    const r = read.q[n];
+    let res;
+    if (r.status === "ok") {
+      if (!key[n - 1]) res = "nokey";
+      else res = r.value === key[n - 1] ? "correct" : "wrong";
+    } else res = r.status;
+    if (res === "correct") correct++;
+    else if (res === "wrong" || res === "nokey") wrong++;
+    else { blank++; if (res === "double") double++; }
+    items.push(res);
+  }
+  const score = Math.round((correct / count) * 1000) / 10;
+  return { items, correct, wrong, blank, double, score, missingKey: items.filter((i) => i === "nokey").length };
+}
+
+export const answerString = (read, count) =>
+  Array.from({ length: count }, (_, i) => { const r = read.q[i + 1]; return r.status === "ok" ? r.value : r.status === "double" ? "*" : "-"; }).join("");
+
+// Altın Kart: düzeltilmiş doğru = min(soru sayısı, ham doğru + kart)
+export function applyGold(correct, count, gold = 0) {
+  const final = Math.min(count, correct + (Number(gold) || 0));
+  return { final, applied: final - correct, score: Math.round((final / count) * 1000) / 10 };
+}
+export const goldLabel = (g) => (g ? `Altın Kart (+${g})` : "");

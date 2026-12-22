@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Optik Okuyucu</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Optik Okuyucu">
+<meta name="theme-color" content="#111827">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="exam">
+<header class="top">
+  <h1>Optik Okuyucu</h1>
+  <span id="cv-status" class="pill pill-wait">OpenCV bekleniyor…</span>
+</header>
+
+<main>
+  <!-- 1. Sınav ve cevap anahtarı -->
+  <section id="screen-exam" class="screen">
+    <div class="card">
+      <label>Sınav Adı <input id="exam-name" type="text" placeholder="Örn. Fen 1. Yazılı" autocomplete="off"></label>
+      <div class="row2">
+        <label>Sınıf <input id="exam-class" type="text" list="class-list" autocomplete="off"></label>
+        <label>Tarih <input id="exam-date" type="date"></label>
+      </div>
+      <datalist id="class-list"><option value="5G"><option value="6A"><option value="6B"><option value="6C"><option value="6D"></datalist>
+      <div class="seg" role="group" aria-label="Soru sayısı">
+        <span>Soru Sayısı</span>
+        <button type="button" data-count="15">15</button>
+        <button type="button" data-count="20">20</button>
+      </div>
+      <p class="hint" id="count-hint"></p>
+    </div>
+
+    <div class="card">
+      <h2>Cevap Anahtarı <small id="key-progress"></small></h2>
+      <div id="key-grid" class="key-grid"></div>
+      <button id="btn-scan-key" class="btn btn-secondary" type="button">📄 Cevap Anahtarını Kâğıttan Okut</button>
+      <button id="btn-clear-key" class="btn btn-link" type="button">Anahtarı temizle</button>
+    </div>
+  </section>
+
+  <!-- 2. Tarama -->
+  <section id="screen-scan" class="screen" hidden>
+    <div id="scan-banner" class="banner" hidden>
+      <span>Cevap anahtarı kâğıdını okutuyorsunuz.</span>
+      <button id="btn-cancel-key" class="btn btn-link" type="button">Vazgeç</button>
+    </div>
+    <div class="seg" role="group" aria-label="Tarama modu">
+      <button type="button" data-mode="camera" class="on">📷 Canlı Kamera</button>
+      <button type="button" data-mode="file">🖼️ Fotoğraf Yükle</button>
+    </div>
+
+    <div id="cam-box" class="cam-box">
+      <div class="cam-frame" id="cam-frame">
+        <video id="video" playsinline autoplay muted></video>
+        <canvas id="overlay"></canvas>
+      </div>
+      <p id="scan-status" class="status">Hazır.</p>
+      <button id="btn-shoot" class="btn btn-primary big" type="button">Tara</button>
+    </div>
+
+    <div id="file-box" class="file-box" hidden>
+      <label class="btn btn-primary big file-btn">Fotoğraf Seç
+        <input id="file-input" type="file" accept="image/*">
+      </label>
+      <p class="hint">Telefon galerisinden ya da bilgisayardan formun fotoğrafını seçin. Dört köşedeki siyah kareler görünmelidir; form yatay olmalıdır.</p>
+      <p id="file-status" class="status"></p>
+    </div>
+  </section>
+
+  <!-- 3. Sonuç ve onay -->
+  <section id="screen-review" class="screen" hidden>
+    <canvas id="review-canvas" class="review-canvas"></canvas>
+    <div class="legend">
+      <span><i class="dot g"></i>Doğru</span><span><i class="dot r"></i>Yanlış</span>
+      <span><i class="dot o"></i>Boş/Çift</span><span><i class="dot b"></i>Numara</span>
+    </div>
+    <div class="card">
+      <label>Okul No (3 hane)
+        <input id="student-no" type="text" inputmode="numeric" maxlength="3" pattern="[0-9]*" autocomplete="off">
+      </label>
+      <p id="no-warn" class="warn" hidden></p>
+      <div class="seg gold-seg" id="gold-seg">
+        <span>Altın Kart</span>
+        <button data-gold="0" class="on" type="button">Yok (0)</button>
+        <button data-gold="1" type="button">Altın Kart (+1)</button>
+        <button data-gold="2" type="button">Altın Kart (+2)</button>
+      </div>
+      <p id="gold-info" class="hint" hidden></p>
+      <div id="stats" class="stats"></div>
+      <p id="issues" class="hint"></p>
+      <label class="slider">İşaret eşiği: <b id="thr-val"></b>
+        <input id="thr" type="range" min="0.10" max="0.90" step="0.01">
+      </label>
+      <p class="hint">Eşik düşerse silik işaretler de sayılır; yükselirse yalnızca koyu işaretler sayılır.</p>
+    </div>
+    <div class="actions">
+      <button id="btn-save" class="btn btn-primary big" type="button">Kaydet ve Sıradakine Geç</button>
+      <button id="btn-apply-key" class="btn btn-primary big" type="button" hidden>Cevap Anahtarı Olarak Kullan</button>
+      <button id="btn-discard" class="btn btn-secondary" type="button">Vazgeç / Yeniden Tara</button>
+    </div>
+  </section>
+
+  <!-- Kayıtlı sonuçlar -->
+  <section id="screen-results" class="screen" hidden>
+    <div class="card" id="queue-card" hidden>
+      <h2>Bekleyenler <small id="queue-count"></small></h2>
+      <p class="hint" id="queue-hint">Google E-Tablolar'a henüz gönderilmemiş kayıtlar var.</p>
+      <button id="btn-flush" class="btn btn-primary" type="button">Tümünü Google'a Gönder</button>
+    </div>
+    <div class="card">
+      <h2>Kaydedilen Sonuçlar <small id="res-count"></small></h2>
+      <div class="table-wrap"><table id="res-table">
+        <thead><tr><th>No</th><th>Sınıf</th><th>D</th><th>Y</th><th>B</th><th>Puan</th><th>Kart</th><th>Google</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p id="res-empty" class="hint">Henüz kayıt yok.</p>
+      <div class="row2">
+        <button id="btn-csv" class="btn btn-secondary" type="button">CSV indir</button>
+        <button id="btn-clear-res" class="btn btn-danger" type="button">Tümünü sil</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Analiz (yalnızca öğretmen) -->
+  <section id="screen-analysis" class="screen" hidden>
+    <div class="card">
+      <h2>Madde Analizi</h2>
+      <label>Sınav <select id="an-exam"></select></label>
+      <label>Sınıf <select id="an-class"></select></label>
+      <div class="seg" id="an-group">
+        <span>Şık %</span>
+        <button data-g="all" class="on" type="button">Genel</button>
+        <button data-g="up" type="button">Üst %27</button>
+        <button data-g="lo" type="button">Alt %27</button>
+      </div>
+      <p id="an-info" class="hint"></p>
+      <p id="an-empty" class="hint" hidden>Analiz için bu sınava ait kayıtlı kâğıt yok.</p>
+      <div class="table-wrap"><table id="an-table" class="an">
+        <thead><tr><th>Soru</th><th>p</th><th>r</th><th>A</th><th>B</th><th>C</th><th>D</th><th>Boş</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div id="an-warn" class="warn"></div>
+      <p class="hint">p: <span class="c-bad">&lt;0,30 çok zor</span> · <span class="c-warn">0,30–0,50 zor</span> · <span class="c-ok">0,50–0,85</span> · <span class="c-easy">&gt;0,85 çok kolay</span><br>r: <span class="c-bad">&lt;0,20 düşük</span> · <span class="c-warn">0,20–0,30</span> · <span class="c-ok">≥0,30</span>. Yeşil çerçeve = doğru şık.</p>
+    </div>
+  </section>
+
+  <!-- Ayarlar -->
+  <section id="screen-settings" class="screen" hidden>
+    <div class="card">
+      <h2>Google E-Tablolar Bağlantısı</h2>
+      <label>Apps Script Web App URL <input id="cfg-url" type="text" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" autocapitalize="off"></label>
+      <label>Gizli Anahtar (API_TOKEN) <input id="cfg-token" type="password" autocomplete="off"></label>
+      <label class="chk"><input id="cfg-auto" type="checkbox"> Kaydederken otomatik gönder</label>
+      <button id="btn-test" class="btn btn-secondary" type="button">Bağlantıyı Test Et</button>
+      <p id="cfg-status" class="hint"></p>
+      <p class="hint">Bilgiler yalnızca bu cihazın tarayıcısında saklanır.</p>
+    </div>
+  </section>
+</main>
+
+<nav id="nav" class="nav">
+  <button data-screen="exam" class="on">📝<span>Sınav</span></button>
+  <button data-screen="scan">📷<span>Tara</span></button>
+  <button data-screen="results">📊<span>Sonuçlar</span></button>
+  <button data-screen="analysis">🧮<span>Analiz</span></button>
+  <button data-screen="settings">⚙️<span>Ayarlar</span></button>
+</nav>
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+import * as store from "./storage.js";
+import { applyGold } from "./grading.js";
+
+export const configured = () => { const c = store.loadConfig(); return !!(c.url && c.token); };
+// Gönderilmesi gereken kayıtlar: henüz gönderilmemiş ya da hata almış olanlar
+export const isQueued = (r) => ["none", "pending", "error"].includes(r.sync || "none");
+
+async function call(payload) {
+  const c = store.loadConfig();
+  let res;
+  try {
+    // text/plain: CORS ön kontrolü (preflight) tetiklenmez
+    res = await fetch(c.url.trim(), {
+      method: "POST", redirect: "follow",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ ...payload, token: c.token.trim() }),
+    });
+  } catch {
+    throw Object.assign(new Error("İnternet bağlantısı yok ya da adrese ulaşılamıyor."), { network: true });
+  }
+  try { return await res.json(); } catch {
+    throw new Error('Sunucudan geçersiz yanıt. Web App erişimi "Herkes" olmalı ve adres /exec ile bitmelidir.');
+  }
+}
+
+export const ping = () => call({ action: "ping" });
+
+const arr = (s) => [...(s || "")].map((ch) => (ch === "-" ? "" : ch));
+
+function toPayload(r, extra) {
+  return {
+    action: "saveResult", ...extra,
+    quiz: { name: r.examName, className: r.className, created: r.date, count: r.count, key: arr(r.key) },
+    student: { id: r.number },
+    answers: arr(r.answers), correct: applyGold(r.correct, r.count, r.gold).final, rawCorrect: r.correct, wrong: r.wrong, blank: r.blank, score: applyGold(r.correct, r.count, r.gold).score, gold: r.gold || 0,
+  };
+}
+
+// Tek kaydı gönderir; yinelenen / listede olmayan öğrenci için kullanıcıya sorar.
+// Ağ hatasında istisna fırlatır (kayıt kuyrukta kalır).
+export async function sendOne(r, base = {}) {
+  const extra = { ...base };
+  for (let i = 0; i < 3; i++) {
+    const d = await call(toPayload(r, extra));
+    if (d.ok) {
+      store.updateResult(r.id, { sync: "sent", syncMsg: d.message || "", syncedAt: Date.now() });
+      return { status: d.status, message: d.message };
+    }
+    if (d.status === "duplicate" && !extra.overwrite) {
+      if (confirm(`Bu öğrenci zaten kayıtlı (No ${r.number}, ${r.examName}). Güncellensin mi?`)) { extra.overwrite = true; continue; }
+      store.updateResult(r.id, { sync: "skipped", syncMsg: "Güncelleme reddedildi" });
+      return { status: "skipped", message: "Güncellenmedi." };
+    }
+    if (d.status === "not_found" && !extra.allowUnknown) {
+      if (confirm(`Okul no ${r.number} öğrenci listesinde yok. Yine de eklensin mi?`)) { extra.allowUnknown = true; continue; }
+      store.updateResult(r.id, { sync: "skipped", syncMsg: "Listede yok; eklenmedi" });
+      return { status: "skipped", message: "Eklenmedi." };
+    }
+    store.updateResult(r.id, { sync: "error", syncMsg: d.message || d.status });
+    return { status: "error", message: d.message || d.status };
+  }
+  return { status: "error", message: "Beklenmeyen durum." };
+}
+
+export async function flushQueue(onProgress) {
+  const todo = store.loadResults().filter(isQueued);
+  const out = { total: todo.length, sent: 0, failed: 0, skipped: 0, offline: false };
+  for (const [i, r] of todo.entries()) {
+    onProgress?.(i + 1, todo.length);
+    try {
+      const s = await sendOne(r);
+      if (s.status === "error") out.failed++; else if (s.status === "skipped") out.skipped++; else out.sent++;
+    } catch (e) {
+      if (e.network) { out.offline = true; break; }
+      store.updateResult(r.id, { sync: "error", syncMsg: e.message });
+      out.failed++;
+    }
+  }
+  return out;
+}
+
