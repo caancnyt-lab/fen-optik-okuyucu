@@ -1,7 +1,9 @@
 // OpenCV.js optik okuma hattı: köşe işaretçisi bulma -> perspektif düzeltme -> baloncuk ölçümü.
-export const W = 1000;
-export const H = 707;
 const INNER = 0.7; // yalnızca iç daire (yarıçapın %70'i) ölçülür
+// İşaretçi adayı eleme (QR kod / barkod reddi)
+const MARKER_MIN_FILL = 0.78;
+const MARKER_MIN_SOLIDITY = 0.85;
+const MARKER_MIN_ASPECT = 1 / 2.2; // en-boy oranı 0.45–2.2
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -19,13 +21,19 @@ function quadArea(q) {
   return Math.abs(a) / 2;
 }
 
-// layout.json'daki işaretçi merkezlerinin 1000x707 tuvaldeki hedef konumları (tl, tr, br, bl)
+// Standart tuval: yatay form 1000x707, dikey form layout.canvas (724x1000)
+export const canvasSize = (layout) => (layout.canvas ? [layout.canvas.w, layout.canvas.h] : [1000, 707]);
+
+// İşaretçi merkezlerinin tuvaldeki hedef konumları (tl, tr, br, bl).
+// Yatay formda mm ölçüsünden, dikey formda doğrudan tuval köşelerinden.
 function dstPoints(layout) {
+  const [W, H] = canvasSize(layout);
+  if (layout.canvas) return [{ x: 0, y: 0 }, { x: W - 1, y: 0 }, { x: W - 1, y: H - 1 }, { x: 0, y: H - 1 }];
   const m = layout.marker_centers_mm, sx = W / layout.form_mm.width, sy = H / layout.form_mm.height;
   return [m.tl, m.tr, m.br, m.bl].map((p) => ({ x: p[0] * sx, y: p[1] * sy }));
 }
 
-// Baloncuk id -> {x, y, r} (1000x707 piksel)
+// Baloncuk id -> {x, y, r} (tuval pikseli)
 export function geometry(layout) {
   const [tl, tr, , bl] = dstPoints(layout);
   const sx = tr.x - tl.x, sy = bl.y - tl.y, g = {};
@@ -48,24 +56,42 @@ export function detectMarkers(src, layout) {
     const bin = T(new cv.Mat());
     cv.adaptiveThreshold(gray, bin, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, 61, 12);
     const contours = T(new cv.MatVector()), hier = T(new cv.Mat());
-    cv.findContours(bin, contours, hier, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+    cv.findContours(bin, contours, hier, cv.RETR_CCOMP, cv.CHAIN_APPROX_SIMPLE);
 
-    const maxArea = small.cols * small.rows * 0.05, cands = [];
+    // Delikler (child contour) RETR_CCOMP ile dış konturun çocuğu olarak gelir: [next, prev, firstChild, parent]
+    const hd = hier.data32S, maxArea = small.cols * small.rows * 0.05, cands = [];
     for (let i = 0; i < contours.size(); i++) {
       const c = contours.get(i);
-      const area = cv.contourArea(c);
-      if (area >= 100 && area <= maxArea) {
-        const rr = cv.minAreaRect(c), w = rr.size.width, h = rr.size.height;
-        if (w > 0 && h > 0 && Math.min(w, h) / Math.max(w, h) > 0.7 && area / (w * h) > 0.85) {
-          const m = cv.moments(c);
-          cands.push({ x: m.m10 / m.m00 / scale, y: m.m01 / m.m00 / scale, area: area / (scale * scale) });
+      if (hd[i * 4 + 3] === -1) {
+        const area = cv.contourArea(c);
+        if (area >= 100 && area <= maxArea) {
+          const rr = cv.minAreaRect(c), w = rr.size.width, h = rr.size.height;
+          if (w > 0 && h > 0 && Math.min(w, h) / Math.max(w, h) >= MARKER_MIN_ASPECT) {
+            let holes = 0, bigHole = false;
+            for (let k = hd[i * 4 + 2]; k !== -1; k = hd[k * 4]) {
+              const ch = contours.get(k), ha = cv.contourArea(ch);
+              ch.delete();
+              holes += ha;
+              if (ha > 0.03 * area) bigHole = true;
+            }
+            const hull = T(new cv.Mat());
+            cv.convexHull(c, hull);
+            const solidity = area / (cv.contourArea(hull) || 1);
+            const fill = (area - holes) / (w * h); // döndürülmüş sınırlayıcı dikdörtgende siyah doluluk
+            const peri = cv.arcLength(c, true), circ = (4 * Math.PI * area) / (peri * peri || 1); // daire ~1, kare ~0.79
+            if (!bigHole && solidity >= MARKER_MIN_SOLIDITY && fill >= MARKER_MIN_FILL && circ < 0.9) {
+              const m = cv.moments(c);
+              cands.push({ x: m.m10 / m.m00 / scale, y: m.m01 / m.m00 / scale, area: area / (scale * scale) });
+            }
+          }
         }
       }
       c.delete();
     }
     if (cands.length < 4) return { error: `Dört köşe işaretçisi bulunamadı (${cands.length}/4). Formun tamamı ve dört siyah kare görünmeli.` };
     cands.sort((a, b) => b.area - a.area);
-    const top = cands.slice(0, 10), ratio = layout.marker_size_norm[0];
+    // Dikey formda kenar ortalarında da kareler var (6 kare): en büyük alanlı dörtgen dıştaki 4 köşedir.
+    const top = cands.slice(0, 12), ratio = layout.marker_size_norm?.[0], [qMin, qMax] = layout.quad_aspect || [1.15, 1.9];
     let best = null;
     for (let a = 0; a < top.length; a++) for (let b = a + 1; b < top.length; b++)
       for (let c = b + 1; c < top.length; c++) for (let e = c + 1; e < top.length; e++) {
@@ -73,11 +99,13 @@ export function detectMarkers(src, layout) {
         if (Math.max(...areas) / Math.min(...areas) > 3) continue;
         const q = orderQuad(set);
         if (!q) continue;
-        const h = (dist(q[0], q[1]) + dist(q[3], q[2])) / 2, v = (dist(q[0], q[3]) + dist(q[1], q[2])) / 2;
-        const lng = Math.max(h, v), r = lng / Math.min(h, v);
-        if (r < 1.15 || r > 1.9) continue;
-        const side = Math.sqrt(areas.reduce((x, y) => x + y, 0) / 4), exp = ratio * lng;
-        if (side < 0.5 * exp || side > 2 * exp) continue;
+        const h = (dist(q[0], q[1]) + dist(q[3], q[2])) / 2, v = (dist(q[0], q[3]) + dist(q[1], q[2])) / 2, r = h / v;
+        // Form yatay ya da dikey tutulmuş olabilir: oran aralığı ve tersi kabul edilir
+        if (!((r >= qMin && r <= qMax) || (r >= 1 / qMax && r <= 1 / qMin))) continue;
+        if (ratio) {
+          const lng = Math.max(h, v), side = Math.sqrt(areas.reduce((x, y) => x + y, 0) / 4), exp = ratio * lng;
+          if (side < 0.5 * exp || side > 2 * exp) continue;
+        }
         const A = quadArea(q);
         if (!best || A > best.A) best = { q, A };
       }
@@ -89,7 +117,7 @@ export function detectMarkers(src, layout) {
 }
 
 function warp(src, quad, layout, interp) {
-  const cv = window.cv, dst = dstPoints(layout);
+  const cv = window.cv, dst = dstPoints(layout), [W, H] = canvasSize(layout);
   const a = cv.matFromArray(4, 1, cv.CV_32FC2, quad.flatMap((p) => [p.x, p.y]));
   const b = cv.matFromArray(4, 1, cv.CV_32FC2, dst.flatMap((p) => [p.x, p.y]));
   const M = cv.getPerspectiveTransform(a, b), out = new cv.Mat();
@@ -99,7 +127,7 @@ function warp(src, quad, layout, interp) {
 }
 
 // Düzleştirilmiş gri görüntüde baloncuk çemberleri (r) beyaz boşluktan (1.5r) belirgin koyu mu?
-function ringContrast(gray, geo) {
+function ringContrast(gray, geo, W, H) {
   const cv = window.cv, er = new cv.Mat(), k = cv.Mat.ones(3, 3, cv.CV_8U);
   cv.erode(gray, er, k);
   k.delete();
@@ -118,7 +146,7 @@ function ringContrast(gray, geo) {
   return (off - on) / n;
 }
 
-function measure(warped, geo) {
+function measure(warped, geo, W, H) {
   const cv = window.cv, gray = new cv.Mat(), bin = new cv.Mat();
   cv.cvtColor(warped, gray, cv.COLOR_RGBA2GRAY);
   cv.GaussianBlur(gray, gray, new cv.Size(3, 3), 0);
@@ -138,28 +166,39 @@ function measure(warped, geo) {
   return fills;
 }
 
-// Tam hat. src: RGBA Mat. Dönüş: { error } veya { canvas, fills, corners, lowConfidence }
+// Ad/Soyad bölgesi (üst) boş-çerçeveli, baloncuklar alt bölgede yoğundur: alt - üst koyuluk farkı
+function bandScore(gray, bands, W, H) {
+  const cv = window.cv, y1 = Math.round(bands.top * H), y2 = Math.round(bands.bottom * H);
+  const top = gray.roi(new cv.Rect(0, 0, W, y1)), bot = gray.roi(new cv.Rect(0, y2, W, H - y2));
+  const s = 255 - cv.mean(bot)[0] - (255 - cv.mean(top)[0]);
+  top.delete(); bot.delete();
+  return s;
+}
+
+// Tam hat. src: RGBA Mat. Dönüş: { error } veya { canvas, fills, corners, lowConfidence, layout }
 export function process(src, layout) {
   const cv = window.cv, det = detectMarkers(src, layout);
   if (det.error) return { error: det.error };
-  const q = det.corners, geo = geometry(layout);
-  const landscape = dist(q[0], q[1]) + dist(q[3], q[2]) >= dist(q[0], q[3]) + dist(q[1], q[2]);
-  const rots = landscape ? [0, 2] : [1, 3]; // 180° belirsizliği baloncuk çemberleriyle çözülür
+  const q = det.corners, geo = geometry(layout), [W, H] = canvasSize(layout);
+  const imgLandscape = dist(q[0], q[1]) + dist(q[3], q[2]) >= dist(q[0], q[3]) + dist(q[1], q[2]);
+  const rots = imgLandscape === W >= H ? [0, 2] : [1, 3]; // 180° belirsizliği çemberler (ve üst/alt bölge) ile çözülür
   const gray = new cv.Mat();
   cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
-  let best = null;
+  const tries = [];
   for (const k of rots) {
     const quad = [0, 1, 2, 3].map((i) => q[(i + k) % 4]);
     const wg = warp(gray, quad, layout, cv.INTER_LINEAR);
-    const score = ringContrast(wg, geo);
+    tries.push({ quad, score: ringContrast(wg, geo, W, H), band: layout.orient_bands ? bandScore(wg, layout.orient_bands, W, H) : 0 });
     wg.delete();
-    if (!best || score > best.score) best = { quad, score };
   }
   gray.delete();
+  let best = tries[0];
+  const other = tries[1], close = Math.abs(best.score - other.score) < 5;
+  if (close && layout.orient_bands ? other.band > best.band : other.score > best.score) best = other;
   const warped = warp(src, best.quad, layout, cv.INTER_LINEAR);
-  const fills = measure(warped, geo);
+  const fills = measure(warped, geo, W, H);
   const canvas = document.createElement("canvas");
   cv.imshow(canvas, warped);
   warped.delete();
-  return { canvas, fills, corners: best.quad, lowConfidence: best.score < 20 };
+  return { canvas, fills, corners: best.quad, lowConfidence: best.score < 20, layout };
 }

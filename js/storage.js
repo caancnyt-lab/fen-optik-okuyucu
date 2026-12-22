@@ -17,6 +17,8 @@ export function loadExam() {
 export const saveExam = (e) => write(K.exam, e);
 
 export const loadThreshold = () => Number(read(K.thr, 0.4)) || 0.4;
+export const loadForm = () => (read("fo.form", "dikey") === "yatay" ? "yatay" : "dikey");
+export const saveForm = (f) => write("fo.form", f);
 export const saveThreshold = (t) => write(K.thr, t);
 
 export const loadConfig = () => ({ url: "", token: "", auto: true, ...read(K.cfg, {}) });

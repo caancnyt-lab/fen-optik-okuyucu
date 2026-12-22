@@ -1,4 +1,5 @@
 import * as store from "./storage.js";
+import * as sync from "./sync.js";
 import * as omr from "./omr.js";
 import { OPTS, readSheet, grade, answerString, applyGold } from "./grading.js";
 
@@ -7,7 +8,7 @@ const COL = { g: "#16a34a", r: "#dc2626", o: "#f59e0b", b: "#2563eb", p: "#7c3ae
 export function init(ctx) {
   const $ = (id) => document.getElementById(id);
   const canvas = $("review-canvas"), g = canvas.getContext("2d");
-  const geo = omr.geometry(ctx.layout);
+  let geo = omr.geometry(ctx.layout);
   let sheet = null, purpose = "student", read = null, graded = null, gold = 0;
 
   const disc = (id, color) => {
@@ -161,6 +162,7 @@ export function init(ctx) {
 
   ctx.showReview = (result, p) => {
     sheet = result; purpose = p; setGold(0);
+    geo = omr.geometry(result.layout || ctx.layout);
     $("gold-seg").hidden = p === "key";
     canvas.width = result.canvas.width; canvas.height = result.canvas.height;
     $("thr").value = store.loadThreshold();

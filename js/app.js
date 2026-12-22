@@ -20,13 +20,25 @@ async function main() {
   };
 
   try {
-    ctx.layout = await (await fetch("layout.json")).json();
+    const [yatay, dikey] = await Promise.all(["layout.json", "layout-dikey.json"].map(async (f) => {
+      const r = await fetch(f);
+      if (!r.ok) throw new Error(f);
+      return r.json();
+    }));
+    ctx.layouts = { yatay, dikey };
+    ctx.form = store.loadForm();
+    ctx.layout = ctx.layouts[ctx.form];
   } catch {
-    setPill("layout.json okunamadı", "pill-err");
+    setPill("layout dosyası okunamadı", "pill-err");
     document.querySelector("main").insertAdjacentHTML("afterbegin",
-      '<div class="card warn">layout.json yüklenemedi. Uygulamayı dosyaya çift tıklayarak değil, yerel sunucu (ör. python -m http.server) ile açın.</div>');
+      '<div class="card warn">layout.json / layout-dikey.json yüklenemedi. Uygulamayı dosyaya çift tıklayarak değil, yerel sunucu (ör. python -m http.server) ile açın.</div>');
     return;
   }
+
+  const syncFormButtons = () => document.querySelectorAll("[data-form]").forEach((b) => b.classList.toggle("on", b.dataset.form === ctx.form));
+  ctx.setForm = (f) => { ctx.form = f; ctx.layout = ctx.layouts[f]; store.saveForm(f); syncFormButtons(); };
+  document.querySelectorAll("[data-form]").forEach((b) => (b.onclick = () => ctx.setForm(b.dataset.form)));
+  syncFormButtons();
 
   const screens = {};
   const hooks = {};

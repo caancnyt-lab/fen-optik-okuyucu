@@ -50,6 +50,8 @@ input[type=range]{width:100%;margin-top:8px}
 .stats b{display:block;font-size:22px;color:var(--txt)}
 .stats .score b{color:#86efac}
 .actions{position:sticky;bottom:calc(8px + var(--sa));display:grid;gap:8px}
+body[data-screen=review] .actions{position:static;margin-top:4px;padding-bottom:calc(16px + var(--sa))}
+.form-seg{margin-bottom:10px}
 .actions .btn[hidden]{display:none}
 .table-wrap{overflow-x:auto;margin-bottom:10px}
 table{width:100%;border-collapse:collapse;font-size:14px}

@@ -35,6 +35,11 @@
         <button type="button" data-count="15">15</button>
         <button type="button" data-count="20">20</button>
       </div>
+      <div class="seg form-seg" role="group" aria-label="Form şablonu">
+        <span>Form</span>
+        <button type="button" data-form="dikey">Dikey Form (Basılı)</button>
+        <button type="button" data-form="yatay">Yatay Form (Yeni)</button>
+      </div>
       <p class="hint" id="count-hint"></p>
     </div>
 
@@ -51,6 +56,10 @@
     <div id="scan-banner" class="banner" hidden>
       <span>Cevap anahtarı kâğıdını okutuyorsunuz.</span>
       <button id="btn-cancel-key" class="btn btn-link" type="button">Vazgeç</button>
+    </div>
+    <div class="seg form-seg" role="group" aria-label="Form şablonu">
+      <button type="button" data-form="dikey">Dikey Form (Basılı)</button>
+      <button type="button" data-form="yatay">Yatay Form (Yeni)</button>
     </div>
     <div class="seg" role="group" aria-label="Tarama modu">
       <button type="button" data-mode="camera" class="on">📷 Canlı Kamera</button>
@@ -70,7 +79,7 @@
       <label class="btn btn-primary big file-btn">Fotoğraf Seç
         <input id="file-input" type="file" accept="image/*">
       </label>
-      <p class="hint">Telefon galerisinden ya da bilgisayardan formun fotoğrafını seçin. Dört köşedeki siyah kareler görünmelidir; form yatay olmalıdır.</p>
+      <p class="hint">Telefon galerisinden ya da bilgisayardan formun fotoğrafını seçin. Dört köşedeki siyah kareler görünmelidir; form dikey ya da yatay tutulabilir, ters tutulursa otomatik düzeltilir.</p>
       <p id="file-status" class="status"></p>
     </div>
   </section>
