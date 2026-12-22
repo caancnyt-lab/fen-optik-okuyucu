@@ -13,7 +13,8 @@ export function init(ctx) {
   function render() {
     const e = ctx.exam;
     $("exam-name").value = e.name;
-    $("exam-class").value = e.className;
+    renderChips();
+    grid.style.setProperty("--rows", e.count === 15 ? 8 : 10);
     $("exam-date").value = e.date;
     document.querySelectorAll("[data-count]").forEach((b) => b.classList.toggle("on", Number(b.dataset.count) === e.count));
     $("count-hint").textContent = e.count === 15 ? "15 soruda 16–20. sorular değerlendirme dışıdır." : "";
@@ -27,7 +28,19 @@ export function init(ctx) {
   }
 
   $("exam-name").oninput = (ev) => { ctx.exam.name = ev.target.value; save(); };
-  $("exam-class").oninput = (ev) => { ctx.exam.className = ev.target.value.trim(); save(); };
+  function renderChips() {
+    const list = store.classList();
+    const all = [...list, ...ctx.exam.classes.filter((c) => !list.includes(c))];
+    $("class-chips").innerHTML = all.map((c) => `<button type="button" class="chip${ctx.exam.classes.includes(c) ? " on" : ""}" data-c="${c}" aria-pressed="${ctx.exam.classes.includes(c)}">${ctx.exam.classes.includes(c) ? "☑" : "☐"} ${c}</button>`).join("");
+  }
+  $("class-chips").onclick = (ev) => {
+    const b = ev.target.closest("[data-c]"); if (!b) return;
+    const s = new Set(ctx.exam.classes);
+    s.has(b.dataset.c) ? s.delete(b.dataset.c) : s.add(b.dataset.c);
+    ctx.exam.classes = [...s].sort((a, z) => a.localeCompare(z, "tr"));
+    ctx.exam.className = ctx.exam.classes.join(", ");
+    save(); renderChips();
+  };
   $("exam-date").oninput = (ev) => { ctx.exam.date = ev.target.value; save(); };
   document.querySelectorAll("[data-count]").forEach((b) => (b.onclick = () => { ctx.exam.count = Number(b.dataset.count); save(); render(); }));
   grid.onclick = (ev) => {

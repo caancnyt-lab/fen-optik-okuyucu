@@ -25,6 +25,14 @@ async function call(payload) {
 
 export const ping = () => call({ action: "ping" });
 
+// Öğrenci/sınıf listesini çekip önbelleğe alır
+export async function refreshRoster() {
+  const d = await call({ action: "roster" });
+  if (!d.ok) throw new Error(d.message || d.status);
+  store.saveRoster({ classes: d.classes || [], students: d.students || [], at: Date.now() });
+  return d;
+}
+
 const arr = (s) => [...(s || "")].map((ch) => (ch === "-" ? "" : ch));
 
 function toPayload(r, extra) {

@@ -84,9 +84,28 @@ export function init(ctx) {
     nw.textContent = warns.join(" ");
   }
 
+  let student = null;
   function updateNumber() {
     const v = $("student-no").value;
     $("btn-save").disabled = v.length !== 3;
+    const box = $("stu-info");
+    student = null;
+    box.className = "stu";
+    if (purpose === "key" || v.length !== 3) { box.hidden = true; return; }
+    const sel = ctx.exam.classes || [];
+    student = store.findStudent(v, sel);
+    box.hidden = false;
+    if (!student) {
+      const has = store.loadRoster().students.length;
+      box.classList.add("none");
+      box.textContent = has ? `⚠ No ${v} öğrenci listesinde yok — numarayı kontrol edin.` : "Öğrenci listesi yok (Ayarlar → Sınıf Listesini Yenile).";
+      return;
+    }
+    box.textContent = `👤 ${student.ad} ${student.soyad} · ${student.sinif}`;
+    if (sel.length && !sel.includes(student.sinif)) {
+      box.classList.add("alert");
+      box.textContent = `⚠ ${student.ad} ${student.soyad} · Bu öğrenci ${student.sinif} sınıfında, seçili sınıflarda (${sel.join(", ")}) değil — numarayı kontrol edin.`;
+    }
   }
 
   $("thr").oninput = (e) => { store.saveThreshold(Number(e.target.value)); const keep = $("student-no").value, auto = numberText(); compute(); if (keep === auto || keep === "") { $("student-no").value = numberText(); } updateNumber(); };
@@ -110,7 +129,7 @@ export function init(ctx) {
     if (sync.configured() && !e.name.trim()) return ctx.toast("Google'a göndermek için Sınav Adı gerekli (Sınav sekmesi).");
     const gd = applyGold(graded.correct, e.count, gold);
     const rec = store.addResult({
-      examName: e.name, className: e.className, date: e.date, count: e.count, number: no,
+      examName: e.name, className: student?.sinif || (e.classes?.length === 1 ? e.classes[0] : ""), studentName: student ? `${student.ad} ${student.soyad}` : "", date: e.date, count: e.count, number: no,
       answers: answerString(read, e.count), key: Array.from({ length: e.count }, (_, i) => e.key[i] || "-").join(""),
       correct: graded.correct, wrong: graded.wrong, blank: graded.blank, score: gd.score, gold,
       sync: sync.configured() && cfg.auto ? "pending" : "none",

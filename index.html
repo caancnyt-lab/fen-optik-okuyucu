@@ -26,10 +26,10 @@
     <div class="card">
       <label>Sınav Adı <input id="exam-name" type="text" placeholder="Örn. Fen 1. Yazılı" autocomplete="off"></label>
       <div class="row2">
-        <label>Sınıf <input id="exam-class" type="text" list="class-list" autocomplete="off"></label>
         <label>Tarih <input id="exam-date" type="date"></label>
       </div>
-      <datalist id="class-list"><option value="5G"><option value="6A"><option value="6B"><option value="6C"><option value="6D"></datalist>
+      <div class="chips-label">Sınıflar <small>(bu sınava girenler)</small></div>
+      <div id="class-chips" class="chips"></div>
       <div class="seg" role="group" aria-label="Soru sayısı">
         <span>Soru Sayısı</span>
         <button type="button" data-count="15">15</button>
@@ -86,6 +86,7 @@
       <label>Okul No (3 hane)
         <input id="student-no" type="text" inputmode="numeric" maxlength="3" pattern="[0-9]*" autocomplete="off">
       </label>
+      <div id="stu-info" class="stu" hidden></div>
       <p id="no-warn" class="warn" hidden></p>
       <div class="seg gold-seg" id="gold-seg">
         <span>Altın Kart</span>
@@ -160,6 +161,8 @@
       <label>Gizli Anahtar (API_TOKEN) <input id="cfg-token" type="password" autocomplete="off"></label>
       <label class="chk"><input id="cfg-auto" type="checkbox"> Kaydederken otomatik gönder</label>
       <button id="btn-test" class="btn btn-secondary" type="button">Bağlantıyı Test Et</button>
+      <button id="btn-roster" class="btn btn-secondary" type="button">Sınıf Listesini Yenile</button>
+      <p id="roster-info" class="hint"></p>
       <p id="cfg-status" class="hint"></p>
       <p class="hint">Bilgiler yalnızca bu cihazın tarayıcısında saklanır.</p>
     </div>

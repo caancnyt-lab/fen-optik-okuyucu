@@ -1,14 +1,17 @@
-const K = { exam: "fo.exam", results: "fo.results", thr: "fo.thr", cfg: "fo.cfg" };
+const K = { exam: "fo.exam", results: "fo.results", thr: "fo.thr", cfg: "fo.cfg", roster: "fo.roster" };
 
 const today = () => new Date().toISOString().slice(0, 10);
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
-export const defaultExam = () => ({ name: "", className: "5G", date: today(), count: 20, key: Array(20).fill("") });
+export const DEFAULT_CLASSES = ["5G", "6A", "6B", "6C", "6D"];
+export const defaultExam = () => ({ name: "", classes: ["6A"], className: "6A", date: today(), count: 20, key: Array(20).fill("") });
 
 export function loadExam() {
   const e = { ...defaultExam(), ...read(K.exam, {}) };
   e.key = Array.from({ length: 20 }, (_, i) => e.key?.[i] || "");
+  if (!Array.isArray(e.classes)) e.classes = String(e.className || "").split(/[,\s]+/).filter(Boolean);
+  e.className = e.classes.join(", ");
   return e;
 }
 export const saveExam = (e) => write(K.exam, e);
@@ -36,3 +39,14 @@ export function updateResult(id, patch) {
 }
 export const removeResult = (id) => write(K.results, loadResults().filter((r) => r.id !== id));
 export const clearResults = () => write(K.results, []);
+
+// Öğrenci listesi önbelleği (T.C. kimlik no asla tutulmaz)
+export const loadRoster = () => read(K.roster, { classes: [], students: [], at: 0 });
+export const saveRoster = (r) => write(K.roster, r);
+export const classList = () => { const c = loadRoster().classes; return c.length ? c : DEFAULT_CLASSES; };
+const normNo = (v) => String(v ?? "").trim().replace(/^0+(?=\d)/, "");
+// Okul no ile öğrenci bul; birden çok eşleşmede seçili sınıflardakini tercih et
+export function findStudent(no, preferClasses = []) {
+  const hits = loadRoster().students.filter((s) => normNo(s.id) !== "" && normNo(s.id) === normNo(no));
+  return hits.find((s) => preferClasses.includes(s.sinif)) || hits[0] || null;
+}

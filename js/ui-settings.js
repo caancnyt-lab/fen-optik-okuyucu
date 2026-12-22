@@ -20,12 +20,31 @@ export function init(ctx) {
     $("btn-test").disabled = true;
     try {
       const d = await sync.ping();
+      let msg = d.message;
+      if (d.ok) {
+        try { const r = await sync.refreshRoster(); msg += ` ${r.message}`; } catch (e) { msg += ` (Sınıf listesi alınamadı: ${e.message})`; }
+        updRoster();
+      }
       st.className = d.ok ? "hint sync-sent" : "warn";
-      st.textContent = d.ok ? `✓ ${d.message}` : `✗ ${d.message || d.status}`;
+      st.textContent = d.ok ? `✓ ${msg}` : `✗ ${d.message || d.status}`;
     } catch (e) {
       st.className = "warn"; st.textContent = `✗ ${e.message}`;
     } finally { $("btn-test").disabled = false; }
   };
 
-  return { onShow: load };
+  function updRoster() {
+    const r = store.loadRoster();
+    $("roster-info").textContent = r.at ? `Önbellekte ${r.students.length} öğrenci, ${r.classes.length} sınıf (${new Date(r.at).toLocaleString("tr-TR")}).` : "Henüz liste alınmadı; varsayılan sınıflar kullanılıyor (5G, 6A, 6B, 6C, 6D).";
+  }
+  $("btn-roster").onclick = async () => {
+    save();
+    const st = $("cfg-status");
+    if (!sync.configured()) { st.className = "warn"; st.textContent = "URL ve gizli anahtarı girin."; return; }
+    st.className = "hint"; st.textContent = "Liste alınıyor…";
+    try { const r = await sync.refreshRoster(); st.className = "hint sync-sent"; st.textContent = `✓ ${r.message}`; ctx.refreshExam?.(); }
+    catch (e) { st.className = "warn"; st.textContent = `✗ ${e.message}`; }
+    updRoster();
+  };
+
+  return { onShow() { load(); updRoster(); } };
 }

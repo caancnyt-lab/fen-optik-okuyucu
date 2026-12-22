@@ -1,8 +1,8 @@
 :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#f1f5f9;--mut:#94a3b8;--pri:#2563eb;--ok:#16a34a;--bad:#dc2626;--warn:#f59e0b;--blue:#2563eb;--sa:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-body{min-height:100vh;padding:calc(env(safe-area-inset-top,0px) + 52px) 0 calc(68px + var(--sa))}
-.top{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 8px;background:#111827;border-bottom:1px solid var(--line)}
+body{min-height:100vh;padding:calc(max(10px,env(safe-area-inset-top,0px)) + 46px) 0 calc(68px + var(--sa))}
+.top{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:max(10px,env(safe-area-inset-top,0px)) 14px 8px;background:#111827;border-bottom:1px solid var(--line)}
 .top h1{margin:0;font-size:18px}
 .pill{font-size:12px;padding:3px 9px;border-radius:99px;background:#334155}
 .pill-ok{background:#14532d}.pill-wait{background:#78350f}.pill-err{background:#7f1d1d}
@@ -27,9 +27,9 @@ input[type=range]{width:100%;margin-top:8px}
 .btn-link{background:none;color:var(--mut);font-size:14px;padding:8px}
 .btn.big{padding:16px;font-size:18px;font-weight:600;margin-top:8px}
 .btn:disabled{opacity:.45}
-.key-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:12px}
+.key-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(var(--rows,10),auto);grid-auto-flow:column;gap:4px 12px;margin-bottom:12px}
 .krow{display:flex;align-items:center;gap:4px;padding:2px 0}
-.krow.off{opacity:.25;pointer-events:none}
+.krow.off{display:none}
 .krow b{width:22px;text-align:right;font-size:14px;color:var(--mut);margin-right:4px}
 .krow button{flex:1;min-width:0;height:40px;font-size:15px;font-weight:600;color:var(--txt);background:#0f172a;border:1px solid var(--line);border-radius:8px}
 .krow button.on{background:var(--ok);border-color:var(--ok)}
@@ -76,3 +76,10 @@ span.c-bad,span.c-warn,span.c-ok,span.c-easy{padding:0 4px;border-radius:4px}
 .gold-seg{margin-top:8px}.gold-seg button.on{background:#b45309;border-color:#b45309}
 .badge{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:8px;background:#b45309;color:#fff;font-size:11px;white-space:nowrap}
 .gold-sel{background:#0f172a;color:var(--txt);border:1px solid var(--line);border-radius:6px;font-size:13px;padding:4px;margin:0;width:auto}
+.chips-label{font-size:13px;color:var(--mut);margin:4px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{padding:10px 14px;font-size:16px;color:var(--txt);background:#0f172a;border:1px solid var(--line);border-radius:999px}
+.chip.on{background:var(--pri);border-color:var(--pri)}
+.stu{margin:8px 0;padding:10px;border-radius:10px;background:#0f172a;font-size:15px}
+.stu.alert{background:#7f1d1d;font-weight:600}
+.stu.none{color:var(--warn)}
