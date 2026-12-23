@@ -1,6 +1,6 @@
 import * as store from "./storage.js";
 import * as sync from "./sync.js";
-import { OPTS } from "./grading.js";
+import { OPTS, keyCell } from "./grading.js";
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -9,7 +9,7 @@ export function init(ctx) {
   const grid = $("key-grid");
 
   grid.innerHTML = Array.from({ length: 20 }, (_, i) => `
-    <div class="krow" data-q="${i}"><b>${i + 1}</b>${OPTS.map((L) => `<button type="button" data-v="${L}">${L}</button>`).join("")}</div>`).join("");
+    <div class="krow" data-q="${i}"><b>${i + 1}</b>${OPTS.map((L) => `<button type="button" data-v="${L}">${L}</button>`).join("")}<span class="kmulti"></span></div>`).join("");
 
   // Değişiklikten sonra Google'a otomatik yedek (bağlantı varsa, sessizce)
   let backupTimer;
@@ -88,7 +88,9 @@ export function init(ctx) {
     grid.querySelectorAll(".krow").forEach((row) => {
       const i = Number(row.dataset.q);
       row.classList.toggle("off", i >= e.count);
-      row.querySelectorAll("button").forEach((b) => b.classList.toggle("on", e.key[i] === b.dataset.v));
+      row.querySelectorAll("button").forEach((b) => b.classList.toggle("on", String(e.key[i] || "").includes(b.dataset.v)));
+      const tag = row.querySelector(".kmulti"), cell = String(e.key[i] || "");
+      tag.textContent = cell.length > 1 ? cell : "";
     });
     const filled = e.key.slice(0, e.count).filter(Boolean).length;
     $("key-progress").textContent = `(${filled}/${e.count} girildi)`;
@@ -114,8 +116,10 @@ export function init(ctx) {
   grid.onclick = (ev) => {
     const b = ev.target.closest("button[data-v]");
     if (!b) return;
-    const i = Number(b.closest(".krow").dataset.q);
-    ctx.exam.key[i] = ctx.exam.key[i] === b.dataset.v ? "" : b.dataset.v;
+    const i = Number(b.closest(".krow").dataset.q), L = b.dataset.v;
+    const cur = new Set(String(ctx.exam.key[i] || ""));
+    cur.has(L) ? cur.delete(L) : cur.add(L);
+    ctx.exam.key[i] = keyCell([...cur].join(""));
     save(); render();
   };
   $("btn-clear-key").onclick = () => { if (confirm("Cevap anahtarı temizlensin mi?")) { ctx.exam.key = Array(20).fill(""); save(); render(); } };

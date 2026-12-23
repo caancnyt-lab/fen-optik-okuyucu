@@ -1,5 +1,5 @@
 import * as store from "./storage.js";
-import { applyGold } from "./grading.js";
+import { applyGold, parseKeyString } from "./grading.js";
 import { duplicateDialog, pickStudent, pad3 } from "./dialogs.js";
 
 export const configured = () => { const c = store.loadConfig(); return !!(c.url && c.token); };
@@ -57,7 +57,7 @@ export async function deleteRemoteExam(id) {
 function toPayload(r, extra) {
   return {
     action: "saveResult", ...extra,
-    quiz: { name: r.examName, className: r.className, created: r.date, count: r.count, key: arr(r.key) },
+    quiz: { name: r.examName, className: r.className, created: r.date, count: r.count, key: parseKeyString(r.key) },
     student: { id: r.number },
     answers: arr(r.answers), correct: applyGold(r.correct, r.count, r.gold).final, rawCorrect: r.correct, wrong: r.wrong, blank: r.blank, score: applyGold(r.correct, r.count, r.gold).score, gold: r.gold || 0,
   };

@@ -1,3 +1,5 @@
+import { keyCell } from "./grading.js";
+
 // Çoklu öğretmen profili: her profilin verisi optik_{profilId}_* anahtarlarında tutulur
 const PKEY = "optik_profiles", AKEY = "optik_profile", LEGACY = { exam: "fo.exam", exams: "fo.exams", examId: "fo.examId", results: "fo.results", thr: "fo.thr", cfg: "fo.cfg", roster: "fo.roster", form: "fo.form" };
 const DEFAULT_PROFILES = [{ id: "cuneyt", name: "Cüneyt Can" }, { id: "esra", name: "Esra Aktaş Can" }];
@@ -56,7 +58,7 @@ export const defaultExam = () => ({ id: newId(), name: "", classes: ["6A"], clas
 
 function normExam(x) {
   const e = { ...defaultExam(), ...x };
-  e.key = Array.from({ length: 20 }, (_, i) => e.key?.[i] || "");
+  e.key = Array.from({ length: 20 }, (_, i) => keyCell(e.key?.[i]));
   if (!Array.isArray(e.classes)) e.classes = String(e.className || "").split(/[,\s]+/).filter(Boolean);
   e.className = e.classes.join(", ");
   e.count = Number(e.count) === 15 ? 15 : 20;

@@ -44,7 +44,7 @@ export function init(ctx) {
       const d = it[group];
       const f = (v) => (v === null ? "–" : v.toFixed(2));
       return `<tr><td><b>${it.q}</b></td><td class="${pClass(it.p)}" title="${pText(it.p)}">${f(it.p)}</td><td class="${rClass(it.r)}">${f(it.r)}</td>` +
-        COLS.map((o) => `<td class="${o === it.key ? "k" : ""}">${Math.round(d[o] * 100)}%</td>`).join("") + "</tr>";
+        COLS.map((o) => `<td class="${String(it.key).includes(o) ? "k" : ""}">${Math.round(d[o] * 100)}%</td>`).join("") + "</tr>";
     }).join("");
     const w = [];
     a.items.forEach((it) => {

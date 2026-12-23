@@ -1,7 +1,7 @@
 import * as store from "./storage.js";
 import * as sync from "./sync.js";
 import * as omr from "./omr.js";
-import { OPTS, readSheet, grade, answerString, applyGold } from "./grading.js";
+import { OPTS, readSheet, grade, answerString, applyGold, serializeKey } from "./grading.js";
 import { duplicateDialog, pickStudent, pad3 } from "./dialogs.js";
 
 const COL = { g: "#16a34a", r: "#dc2626", o: "#f59e0b", b: "#2563eb", p: "#7c3aed" };
@@ -43,7 +43,7 @@ export function init(ctx) {
       if (r.status === "ok") {
         if (purpose === "key") disc(id(r.value), COL.g);
         else if (res === "correct") disc(id(r.value), COL.g);
-        else if (res === "wrong") { disc(id(r.value), COL.r); ring(id(key[n - 1]), COL.g); }
+        else if (res === "wrong") { disc(id(r.value), COL.r); [...key[n - 1]].forEach((L) => ring(id(L), COL.g)); }
         else disc(id(r.value), COL.p);
       } else {
         r.marks.forEach((L) => disc(id(L), COL.o));
@@ -144,17 +144,17 @@ export function init(ctx) {
     const gd = applyGold(graded.correct, e.count, gold);
     const fields = {
       examId: e.id, examName: e.name, className: student?.sinif || (e.classes?.length === 1 ? e.classes[0] : ""), studentName: student ? `${student.ad} ${student.soyad}` : "", date: e.date, count: e.count, number: no,
-      answers: answerString(read, e.count), key: Array.from({ length: e.count }, (_, i) => e.key[i] || "-").join(""),
+      answers: answerString(read, e.count), key: serializeKey(e.key, e.count),
       correct: graded.correct, wrong: graded.wrong, blank: graded.blank, score: gd.score, gold,
       sync: sync.configured() && cfg.auto ? "pending" : "none", syncMsg: "",
     };
     const rec = dupe ? store.updateResult(dupe.id, fields) : store.addResult(fields);
     sheet = null; ctx.show("scan");
-    ctx.toast(`No ${no} ${dupe ? "güncellendi" : "kaydedildi"}. Sıradaki kâğıdı okutun.`);
+    ctx.toast("✓ Kaydedildi");
     if (rec.sync === "pending") {
       try {
         const s = await sync.sendOne(rec, dupe ? { overwrite: true } : {});
-        ctx.toast(s.status === "error" ? `No ${no}: Google hatası – ${s.message}` : `No ${no}: ${s.message || "Google'a gönderildi"}`);
+        ctx.toast(s.status === "error" ? `No ${no}: Google hatası – ${s.message}` : "✓ Kaydedildi");
       } catch (err) {
         ctx.toast(err.network ? `No ${no} kaydedildi; internet yok, Bekleyenler'de.` : `No ${no}: ${err.message}`);
         store.updateResult(rec.id, { sync: "error", syncMsg: err.message });

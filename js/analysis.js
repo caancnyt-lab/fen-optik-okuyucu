@@ -4,15 +4,17 @@ export const COL_LABEL = { A: "A", B: "B", C: "C", D: "D", "-": "Boş" };
 
 const norm = (v) => (v === "A" || v === "B" || v === "C" || v === "D" ? v : "-");
 
-// records: { answers: "BCDA-*..", key: "ABCD...", count }
+import { parseKeyString, matchesKey } from "./grading.js";
+
+// records: { answers: "BCDA-*..", key: "ABC[CD]...", count }
 export function analyze(records) {
   const N = records.length;
   if (!N) return null;
   const count = records[0].count;
   const students = records.map((r) => {
-    const ans = [...r.answers], key = [...r.key];
+    const ans = [...r.answers], key = parseKeyString(r.key);
     let score = 0;
-    for (let i = 0; i < count; i++) if (key[i] && key[i] !== "-" && ans[i] === key[i]) score++;
+    for (let i = 0; i < count; i++) if (matchesKey(key[i], ans[i])) score++;
     return { ans, key, score };
   }).sort((a, b) => b.score - a.score);
   const g = Math.max(1, Math.round(N * 0.27));
@@ -22,19 +24,20 @@ export function analyze(records) {
     grp.forEach((s) => t[norm(s.ans[i])]++);
     return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v / grp.length]));
   };
+  const sum = (t, key) => [...key].reduce((a, L) => a + t[L], 0);
   const items = [];
   for (let i = 0; i < count; i++) {
     const kc = {};
-    students.forEach((s) => { const k = s.key[i]; if (k && k !== "-") kc[k] = (kc[k] || 0) + 1; });
+    students.forEach((s) => { const k = s.key[i]; if (k) kc[k] = (kc[k] || 0) + 1; });
     const key = Object.keys(kc).sort((a, b) => kc[b] - kc[a])[0] || "";
     const all = tally(students, i), up = tally(upper, i), lo = tally(lower, i);
-    const p = key ? all[key] : null, r = key ? up[key] - lo[key] : null;
+    const p = key ? sum(all, key) : null, r = key ? sum(up, key) - sum(lo, key) : null;
     const notes = [];
     if (key) {
       for (const o of ["A", "B", "C", "D"]) {
-        if (o === key) continue;
+        if (key.includes(o)) continue;
         if (all[o] < 0.05) notes.push(`${o} çalışmıyor`);
-        if (up[o] > up[key]) notes.push(`${o} üst grupta doğrudan fazla`);
+        if (up[o] > sum(up, key)) notes.push(`${o} üst grupta doğrudan fazla`);
       }
       if (r < 0) notes.push("r negatif");
     }

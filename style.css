@@ -41,6 +41,7 @@ input[type=range]{width:100%;margin-top:8px}
 .krow b{width:22px;text-align:right;font-size:14px;color:var(--mut);margin-right:4px}
 .krow button{flex:1;min-width:0;height:40px;font-size:15px;font-weight:600;color:var(--txt);background:#0f172a;border:1px solid var(--line);border-radius:8px}
 .krow button.on{background:var(--ok);border-color:var(--ok)}
+.krow .kmulti{flex:0 0 26px;font-size:11px;font-weight:700;color:var(--ok);text-align:left;min-height:1em}
 #screen-scan .seg{margin-bottom:6px;gap:6px}
 #screen-scan .seg button{padding:8px 4px;font-size:14px}
 #screen-scan .banner{margin-bottom:6px;padding:6px 10px}
@@ -93,7 +94,7 @@ body[data-screen=review] .nav{display:none}
 .nav button{flex:1;padding:8px 0 6px;background:none;border:0;color:var(--mut);font-size:22px}
 .nav button span{display:block;font-size:11px}
 .nav button.on{color:#fff}
-.toast{position:fixed;left:12px;right:12px;bottom:calc(80px + var(--sa));z-index:20;background:#0b1220;border:1px solid var(--line);padding:12px;border-radius:12px;text-align:center;font-size:15px}
+.toast{position:fixed;top:calc(env(safe-area-inset-top) + 14px);left:50%;transform:translateX(-50%);max-width:calc(100vw - 24px);width:max-content;z-index:50;background:#0b1220;border:1px solid var(--line);padding:10px 16px;border-radius:12px;text-align:center;font-size:15px;box-shadow:0 4px 14px #0008}
 .toast[hidden]{display:none}
 
 select{display:block;width:100%;margin-top:4px;padding:12px;font-size:16px;color:var(--txt);background:#0f172a;border:1px solid var(--line);border-radius:10px}

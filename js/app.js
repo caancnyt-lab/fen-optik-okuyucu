@@ -17,7 +17,8 @@ async function main() {
   let toastTimer;
   ctx.toast = (msg) => {
     const t = $("toast"); t.textContent = msg; t.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 4500);
+    const long = /hata|yok|başarısız|gerekli|dolu/i.test(msg) || msg.length > 40;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), long ? 4000 : 1800);
   };
 
   try {

@@ -17,6 +17,21 @@ export function readSheet(fills, thr) {
   return { q, digits };
 }
 
+// Çoklu doğru şık: anahtar hücresi "CD" gibi sıralı harf dizisidir. Metin gösterimi: tek -> "C", çoklu -> "[CD]", boş -> "-"
+export const keyCell = (s) => OPTS.filter((L) => String(s || "").includes(L)).join("");
+export const serializeKey = (cells, count) =>
+  Array.from({ length: count }, (_, i) => { const c = keyCell(cells[i]); return c.length > 1 ? `[${c}]` : c || "-"; }).join("");
+export function parseKeyString(str) {
+  const out = [];
+  const s = String(str || "");
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "[") { const j = s.indexOf("]", i); const end = j < 0 ? s.length : j; out.push(keyCell(s.slice(i + 1, end))); i = end; }
+    else out.push(keyCell(s[i]));
+  }
+  return out;
+}
+export const matchesKey = (cell, ans) => !!cell && !!ans && cell.includes(ans);
+
 // Sonuç: her soru için correct | wrong | blank | double | nokey
 export function grade(read, key, count) {
   const items = [];
@@ -26,7 +41,7 @@ export function grade(read, key, count) {
     let res;
     if (r.status === "ok") {
       if (!key[n - 1]) res = "nokey";
-      else res = r.value === key[n - 1] ? "correct" : "wrong";
+      else res = matchesKey(key[n - 1], r.value) ? "correct" : "wrong";
     } else res = r.status;
     if (res === "correct") correct++;
     else if (res === "wrong" || res === "nokey") wrong++;
