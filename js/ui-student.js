@@ -1,6 +1,7 @@
 import * as store from "./storage.js";
-import { configured, studentHistory } from "./sync.js";
+import { configured, studentHistory, updateStudentExam } from "./sync.js";
 import { pad3 } from "./dialogs.js";
+import { parseKeyString, matchesKey } from "./grading.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const fold = (s) => String(s ?? "").toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -59,8 +60,8 @@ export function init(ctx) {
       (hits.length > 30 ? `<p class="hint">${hits.length - 30} sonuç daha… aramayı daraltın.</p>` : "");
   }
 
-  async function select(s) {
-    cur = { id: s.id, name: `${s.ad} ${s.soyad}`.trim(), cls: s.sinif };
+  async function select(s, fullName) {
+    cur = { id: s.id, name: fullName || `${s.ad} ${s.soyad}`.trim(), cls: s.sinif };
     $("stu-list").innerHTML = "";
     const det = $("stu-detail");
     if (!configured()) { det.innerHTML = '<div class="card warn">Google bağlantısı tanımlı değil. Ayarlar sekmesinden URL ve anahtarı girin.</div>'; return; }
@@ -85,13 +86,98 @@ export function init(ctx) {
       <div><b>%${f1(s.average)}</b><span>Genel Ortalama</span></div>
       <div><b>%${f1(s.last)}</b><span>Son Sınav</span></div>
       <div><b class="${diffCls}">${sgn(s.classAvgDiff)}</b><span>Sınıf Ort. Farkı</span></div></div>`;
-    const list = [...ex].reverse().map((e) => `<li><div class="stu-t"><b>${esc(e.quizName)}</b>${e.customId ? `<em class="gold-b">${esc(e.customId)}</em>` : ""}</div>
+    const list = [...ex].reverse().map((e) => `<li><div class="stu-t"><b>${esc(e.quizName)}</b>${e.customId ? `<em class="gold-b">${esc(e.customId)}</em>` : ""}<button type="button" class="stu-edit" data-e="${ex.indexOf(e)}">✏️ Düzenle</button></div>
       <div class="stu-m"><span>${esc(e.quizCreated ? e.quizCreated.split("-").reverse().join(".") : "")}</span><span>${f1(e.earned)}/${f1(e.possible)}</span><span><b>%${f1(e.percent)}</b></span><span>Sınıf: %${f1(e.classAvg)}</span></div></li>`).join("");
     $("stu-detail").innerHTML = head + boxes +
       `<div class="card"><h2>Gelişim</h2>${chartSvg(ex)}</div>` +
       `<div class="card"><h2>Tüm Sınavlar</h2><ul class="stu-ex">${list}</ul></div>` +
       '<button id="stu-copy" class="btn btn-primary" type="button">Veli Özeti Kopyala</button>';
     $("stu-copy").onclick = copy;
+    $("stu-detail").querySelectorAll(".stu-edit").forEach((b) => (b.onclick = () => editExam(ex[Number(b.dataset.e)])));
+  }
+
+  function editExam(e) {
+    const o = document.createElement("div");
+    o.className = "modal";
+    const possible = Math.round(e.possible || 0);
+    const raw = e.hasRawAnswers && Array.isArray(e.rawAnswers);
+    const key = raw ? parseKeyString(e.answerKey) : [];
+    const st = {
+      ans: raw ? Array.from({ length: possible }, (_, i) => e.rawAnswers[i] || "") : [],
+      bonus: [0, 1, 2].includes(e.bonus) ? e.bonus : (/\(\+(\d)\)/.exec(e.customId || "")?.[1] | 0),
+      earned: Math.round(e.earned || 0),
+      note: e.customId || "",
+    };
+    const rawCorrect = () => st.ans.reduce((n, a, i) => n + (matchesKey(key[i] || "", a) ? 1 : 0), 0);
+    const final = () => (raw ? Math.min(possible, rawCorrect() + st.bonus) : Math.max(0, Math.min(possible, st.earned)));
+    const pct = () => (possible ? Math.round((final() / possible) * 1000) / 10 : 0);
+
+    let body;
+    if (raw) {
+      body = `<div class="ed-rows">${st.ans.map((_, i) => `<div class="ed-row" data-q="${i}"><b>${i + 1}</b>${["A", "B", "C", "D"].map((L) => `<button type="button" data-l="${L}">${L}</button>`).join("")}</div>`).join("")}</div>
+        <div class="seg gold-seg"><span>Altın Kart</span>${[0, 1, 2].map((g) => `<button type="button" data-g="${g}">${g ? "+" + g : "Yok"}</button>`).join("")}</div>`;
+    } else {
+      body = `<p class="hint">Bu sınav eski ZipGrade kaydıdır; soru detayı olmadığı için doğrudan puan düzenleyebilirsiniz.</p>
+        <div class="ed-num"><button type="button" class="btn btn-secondary" data-d="-1">−1</button><input id="ed-earned" type="number" inputmode="numeric" min="0" max="${possible}"><button type="button" class="btn btn-secondary" data-d="1">+1</button></div>
+        <label>Not / Altın Kart (CustomID) <input id="ed-note" type="text" maxlength="40"></label>`;
+    }
+    o.innerHTML = `<div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-head"><b>${esc(e.quizName)}</b><button type="button" class="modal-x" aria-label="Kapat">✕</button></div>
+      <div class="ed-body">${body}</div>
+      <div class="ed-prev" id="ed-prev"></div>
+      <button type="button" class="btn btn-primary" id="ed-save">Kaydet</button></div>`;
+    document.body.appendChild(o);
+    const close = () => o.remove();
+
+    function paint() {
+      if (raw) {
+        o.querySelectorAll(".ed-row").forEach((row) => {
+          const i = Number(row.dataset.q);
+          row.querySelectorAll("button").forEach((b) => {
+            const L = b.dataset.l, k = key[i] || "";
+            b.classList.toggle("sel", st.ans[i] === L);
+            b.classList.toggle("ok", k.includes(L));
+            b.classList.toggle("bad", st.ans[i] === L && !k.includes(L));
+          });
+        });
+        o.querySelectorAll("[data-g]").forEach((b) => b.classList.toggle("on", Number(b.dataset.g) === st.bonus));
+      } else {
+        o.querySelector("#ed-earned").value = st.earned;
+      }
+      o.querySelector("#ed-prev").innerHTML = `<b>${final()}/${possible}</b> (%${pct().toString().replace(".", ",")})` + (raw && st.bonus ? ` <em class="gold-b">+${st.bonus} Altın Kart</em>` : "");
+    }
+
+    o.onclick = (ev) => {
+      if (ev.target === o || ev.target.closest(".modal-x")) return close();
+      const lb = ev.target.closest("[data-l]");
+      if (lb) { const i = Number(lb.closest(".ed-row").dataset.q); st.ans[i] = st.ans[i] === lb.dataset.l ? "" : lb.dataset.l; return paint(); }
+      const gb = ev.target.closest("[data-g]");
+      if (gb) { st.bonus = Number(gb.dataset.g); return paint(); }
+      const db = ev.target.closest("[data-d]");
+      if (db) { st.earned = Math.max(0, Math.min(possible, st.earned + Number(db.dataset.d))); return paint(); }
+    };
+    if (!raw) {
+      o.querySelector("#ed-earned").oninput = (ev) => { const v = parseInt(ev.target.value, 10); st.earned = isNaN(v) ? 0 : Math.max(0, Math.min(possible, v)); o.querySelector("#ed-prev").innerHTML = `<b>${final()}/${possible}</b> (%${pct().toString().replace(".", ",")})`; };
+      o.querySelector("#ed-note").value = st.note;
+      o.querySelector("#ed-note").oninput = (ev) => (st.note = ev.target.value);
+    }
+    o.querySelector("#ed-save").onclick = async (ev) => {
+      const btn = ev.currentTarget; btn.disabled = true; btn.textContent = "Kaydediliyor...";
+      const p = { zipRow: e.zipRow, studentId: e.studentId, quizName: e.quizName, possiblePoints: possible };
+      if (raw) Object.assign(p, { rawAnswers: st.ans, bonus: st.bonus });
+      else Object.assign(p, { earnedPoints: final(), customId: st.note.trim() });
+      try {
+        await updateStudentExam(p);
+        close();
+        ctx.toast("✓ Sınav güncellendi");
+        const keep = cur;
+        if (keep) await select({ id: keep.id, ad: keep.name, soyad: "", sinif: keep.cls }, keep.name);
+      } catch (err) {
+        btn.disabled = false; btn.textContent = "Kaydet";
+        ctx.toast(err.network ? "İnternet yok; kaydedilemedi." : "Hata: " + err.message);
+      }
+    };
+    paint();
   }
 
   async function copy() {

@@ -1,4 +1,4 @@
-const CACHE = "optik-v12";
+const CACHE = "optik-v13";
 const OPENCV = "https://docs.opencv.org/4.x/opencv.js";
 const SHELL = ["./", "index.html", "style.css", "manifest.json", "layout.json", "layout-dikey.json",
   "js/app.js", "js/storage.js", "js/cv-loader.js", "js/omr.js", "js/markers.js", "js/dialogs.js", "js/ui-profile.js", "js/grading.js",

@@ -32,6 +32,13 @@ export async function studentHistory(studentId) {
   return d;
 }
 
+// Geçmiş sınav kaydını düzenler (ham cevaplarla ya da doğrudan puanla)
+export async function updateStudentExam(p) {
+  const d = await call({ action: "updateStudentExam", ...p });
+  if (!d.ok) throw new Error(d.message || d.status);
+  return d;
+}
+
 // Öğrenci/sınıf listesini çekip önbelleğe alır
 export async function refreshRoster() {
   const d = await call({ action: "roster" });
