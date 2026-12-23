@@ -26,6 +26,12 @@ async function call(payload) {
 
 export const ping = () => call({ action: "ping" });
 
+export async function studentHistory(studentId) {
+  const d = await call({ action: "studentHistory", studentId });
+  if (!d.ok) throw new Error(d.message || d.status);
+  return d;
+}
+
 // Öğrenci/sınıf listesini çekip önbelleğe alır
 export async function refreshRoster() {
   const d = await call({ action: "roster" });

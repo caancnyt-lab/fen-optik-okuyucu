@@ -179,6 +179,15 @@
     </div>
   </section>
 
+  <!-- Öğrenci (karne) -->
+  <section id="screen-student" class="screen" hidden>
+    <div class="card">
+      <input id="stu-q" type="search" class="pick-q" placeholder="Okul no veya ad-soyad ara…" autocomplete="off" autocapitalize="off">
+      <div id="stu-list" class="pick-list"></div>
+    </div>
+    <div id="stu-detail"></div>
+  </section>
+
   <!-- Ayarlar -->
   <section id="screen-settings" class="screen" hidden>
     <div class="card">
@@ -202,7 +211,7 @@
       <p id="cfg-status" class="hint"></p>
       <p class="hint">Bilgiler yalnızca bu cihazın tarayıcısında saklanır.</p>
     </div>
-    <p id="app-version" class="version">Sürüm: v11</p>
+    <p id="app-version" class="version">Sürüm: v12</p>
   </section>
 </main>
 
@@ -211,6 +220,7 @@
   <button data-screen="scan">📷<span>Tara</span></button>
   <button data-screen="results">📊<span>Sonuçlar</span></button>
   <button data-screen="analysis">🧮<span>Analiz</span></button>
+  <button data-screen="student">🎓<span>Öğrenci</span></button>
   <button data-screen="settings">⚙️<span>Ayarlar</span></button>
 </nav>
 <div id="toast" class="toast" hidden></div>

@@ -5,6 +5,7 @@ import * as scan from "./ui-scan.js";
 import * as review from "./ui-review.js";
 import * as results from "./ui-results.js";
 import * as analysis from "./ui-analysis.js";
+import * as student from "./ui-student.js";
 import * as settings from "./ui-settings.js";
 import * as profile from "./ui-profile.js";
 
@@ -68,6 +69,7 @@ async function main() {
   hooks.review = review.init(ctx);
   hooks.results = results.init(ctx);
   hooks.analysis = analysis.init(ctx);
+  hooks.student = student.init(ctx);
   hooks.settings = settings.init(ctx);
   profile.init(ctx);
 
