@@ -1,5 +1,6 @@
 import * as store from "./storage.js";
 import { applyGold } from "./grading.js";
+import { duplicateDialog, pickStudent, pad3 } from "./dialogs.js";
 
 export const configured = () => { const c = store.loadConfig(); return !!(c.url && c.token); };
 // Gönderilmesi gereken kayıtlar: henüz gönderilmemiş ya da hata almış olanlar
@@ -73,8 +74,18 @@ export async function sendOne(r, base = {}) {
       return { status: d.status, message: d.message };
     }
     if (d.status === "duplicate" && !extra.overwrite) {
-      if (confirm(`Bu öğrenci zaten kayıtlı (No ${r.number}, ${r.examName}). Güncellensin mi?`)) { extra.overwrite = true; continue; }
-      store.updateResult(r.id, { sync: "skipped", syncMsg: "Güncelleme reddedildi" });
+      const choice = await duplicateDialog({ number: r.number, name: d.existing?.name || r.studentName, score: d.existing?.percent });
+      if (choice === "overwrite") { extra.overwrite = true; continue; }
+      if (choice === "reassign") {
+        const ex = store.listExams().find((x) => x.id === r.examId);
+        const st = await pickStudent({ classes: ex?.classes || [] });
+        if (st) {
+          const patch = { number: pad3(st.id), studentName: `${st.ad} ${st.soyad}`, className: st.sinif };
+          Object.assign(r, patch); store.updateResult(r.id, patch);
+          continue;
+        }
+      }
+      store.updateResult(r.id, { sync: "skipped", syncMsg: "Çift kayıt; güncellenmedi" });
       return { status: "skipped", message: "Güncellenmedi." };
     }
     if (d.status === "not_found" && !extra.allowUnknown) {

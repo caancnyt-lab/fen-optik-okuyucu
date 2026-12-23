@@ -1,4 +1,50 @@
-const K = { exam: "fo.exam", exams: "fo.exams", examId: "fo.examId", results: "fo.results", thr: "fo.thr", cfg: "fo.cfg", roster: "fo.roster" };
+// Çoklu öğretmen profili: her profilin verisi optik_{profilId}_* anahtarlarında tutulur
+const PKEY = "optik_profiles", AKEY = "optik_profile", LEGACY = { exam: "fo.exam", exams: "fo.exams", examId: "fo.examId", results: "fo.results", thr: "fo.thr", cfg: "fo.cfg", roster: "fo.roster", form: "fo.form" };
+const DEFAULT_PROFILES = [{ id: "cuneyt", name: "Cüneyt Can" }, { id: "esra", name: "Esra Aktaş Can" }];
+const rawRead = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+
+export function listProfiles() {
+  const l = rawRead(PKEY, null);
+  if (Array.isArray(l) && l.length) return l;
+  localStorage.setItem(PKEY, JSON.stringify(DEFAULT_PROFILES));
+  return DEFAULT_PROFILES;
+}
+export function activeProfile() {
+  const l = listProfiles(), id = localStorage.getItem(AKEY);
+  return l.find((p) => p.id === id) || l[0];
+}
+export function setProfile(id) { if (listProfiles().some((p) => p.id === id)) localStorage.setItem(AKEY, id); }
+export function renameProfile(id, name) {
+  const n = String(name || "").trim();
+  if (!n) return;
+  localStorage.setItem(PKEY, JSON.stringify(listProfiles().map((p) => (p.id === id ? { ...p, name: n } : p))));
+}
+export function addProfile(name) {
+  const n = String(name || "").trim();
+  if (!n) return null;
+  const p = { id: "p" + Date.now().toString(36), name: n };
+  localStorage.setItem(PKEY, JSON.stringify([...listProfiles(), p]));
+  return p;
+}
+export function removeProfile(id) {
+  const l = listProfiles();
+  if (l.length < 2 || id === "cuneyt" || id === "esra") return false;
+  localStorage.setItem(PKEY, JSON.stringify(l.filter((p) => p.id !== id)));
+  Object.keys(LEGACY).forEach((n) => localStorage.removeItem(`optik_${id}_${n}`));
+  if (localStorage.getItem(AKEY) === id) localStorage.setItem(AKEY, l[0].id);
+  return true;
+}
+// Eski (fo.*) veriler bir kez Cüneyt Can profiline kopyalanır; eskiler silinmez
+function migrateLegacy() {
+  if (localStorage.getItem("optik_migrated")) return;
+  for (const [n, old] of Object.entries(LEGACY)) {
+    const v = localStorage.getItem(old);
+    if (v !== null && localStorage.getItem(`optik_cuneyt_${n}`) === null) localStorage.setItem(`optik_cuneyt_${n}`, v);
+  }
+  localStorage.setItem("optik_migrated", "1");
+}
+migrateLegacy();
+const K = new Proxy({}, { get: (_, n) => `optik_${activeProfile().id}_${n}` });
 
 const today = () => new Date().toISOString().slice(0, 10);
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -73,8 +119,8 @@ export function examResultCount(e) {
   return loadResults().filter((r) => (r.examId ? r.examId === e.id : !!e.name && r.examName === e.name)).length;
 }
 export const loadThreshold = () => Number(read(K.thr, 0.4)) || 0.4;
-export const loadForm = () => (read("fo.form", "dikey") === "yatay" ? "yatay" : "dikey");
-export const saveForm = (f) => write("fo.form", f);
+export const loadForm = () => (read(K.form, "dikey") === "yatay" ? "yatay" : "dikey");
+export const saveForm = (f) => write(K.form, f);
 export const saveThreshold = (t) => write(K.thr, t);
 
 export const loadConfig = () => ({ url: "", token: "", auto: true, ...read(K.cfg, {}) });
@@ -97,6 +143,12 @@ export function updateResult(id, patch) {
 }
 export const removeResult = (id) => write(K.results, loadResults().filter((r) => r.id !== id));
 export const clearResults = () => write(K.results, []);
+// Aynı sınavda aynı okul no ile kaydedilmiş sonuç (exceptId hariç)
+export function findResult(exam, no, exceptId) {
+  const n = String(no ?? "").trim().replace(/^0+(?=\d)/, "");
+  return loadResults().find((r) => r.id !== exceptId && String(r.number ?? "").trim().replace(/^0+(?=\d)/, "") === n
+    && (r.examId ? r.examId === exam.id : r.examName === exam.name)) || null;
+}
 
 // Öğrenci listesi önbelleği (T.C. kimlik no asla tutulmaz)
 export const loadRoster = () => read(K.roster, { classes: [], students: [], at: 0 });

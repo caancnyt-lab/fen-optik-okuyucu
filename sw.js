@@ -1,7 +1,7 @@
-const CACHE = "optik-v8";
+const CACHE = "optik-v10";
 const OPENCV = "https://docs.opencv.org/4.x/opencv.js";
 const SHELL = ["./", "index.html", "style.css", "manifest.json", "layout.json", "layout-dikey.json",
-  "js/app.js", "js/storage.js", "js/cv-loader.js", "js/omr.js", "js/markers.js", "js/grading.js",
+  "js/app.js", "js/storage.js", "js/cv-loader.js", "js/omr.js", "js/markers.js", "js/dialogs.js", "js/ui-profile.js", "js/grading.js",
   "js/camera.js", "js/ui-exam.js", "js/ui-scan.js", "js/ui-review.js", "js/ui-results.js", "js/sync.js", "js/analysis.js", "js/ui-analysis.js", "js/ui-settings.js"];
 
 self.addEventListener("install", (e) => {

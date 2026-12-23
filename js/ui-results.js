@@ -1,6 +1,7 @@
 import * as store from "./storage.js";
 import * as sync from "./sync.js";
 import { applyGold } from "./grading.js";
+import { duplicateDialog, pickStudent, pad3 } from "./dialogs.js";
 
 export function init(ctx) {
   const $ = (id) => document.getElementById(id);
@@ -14,7 +15,7 @@ export function init(ctx) {
     body.innerHTML = rows.map((r) => {
       const gd = applyGold(r.correct, r.count, r.gold), g = r.gold || 0;
       const sel = `<select class="gold-sel" data-gold="${r.id}" aria-label="Altın Kart">${[0, 1, 2].map((v) => `<option value="${v}"${v === g ? " selected" : ""}>${v ? "+" + v : "Yok"}</option>`).join("")}</select>`;
-      return `<tr><td><b>${r.number}</b></td><td>${esc(r.className)}</td><td>${gd.final}${gd.applied ? `<span class="badge">+${gd.applied} Altın Kart</span>` : ""}</td><td>${r.wrong}</td><td>${r.blank}</td><td><b>${gd.score}</b></td><td>${sel}</td><td class="sync-${r.sync || "none"}" title="${esc(r.syncMsg || "")}">${ICON[r.sync || "none"]}</td><td><button data-del="${r.id}" aria-label="Sil">✕</button></td></tr>`;
+      return `<tr><td><b>${r.number}</b> <button class="pick-btn" data-pick="${r.id}" aria-label="Öğrenci Seç / Değiştir" title="Öğrenci Seç / Değiştir">👤 Öğrenci Seç / Değiştir</button>${r.studentName ? `<br><small>${esc(r.studentName)}</small>` : ""}</td><td>${esc(r.className)}</td><td>${gd.final}${gd.applied ? `<span class="badge">+${gd.applied} Altın Kart</span>` : ""}</td><td>${r.wrong}</td><td>${r.blank}</td><td><b>${gd.score}</b></td><td>${sel}</td><td class="sync-${r.sync || "none"}" title="${esc(r.syncMsg || "")}">${ICON[r.sync || "none"]}</td><td><button data-del="${r.id}" aria-label="Sil">✕</button></td></tr>`;
     }).join("");
     const q = rows.filter(sync.isQueued).length;
     $("queue-card").hidden = q === 0;
@@ -54,10 +55,44 @@ export function init(ctx) {
     render();
   };
 
-  body.onclick = (e) => {
+  body.onclick = async (e) => {
+    const p = e.target.closest("[data-pick]");
+    if (p) return reassign(Number(p.dataset.pick));
     const b = e.target.closest("[data-del]");
     if (b && confirm("Bu kayıt silinsin mi?")) { store.removeResult(Number(b.dataset.del)); render(); }
   };
+
+  async function reassign(id) {
+    const r0 = store.loadResults().find((x) => x.id === id);
+    if (!r0) return;
+    const exam = { id: r0.examId, name: r0.examName };
+    const ex = store.listExams().find((x) => x.id === r0.examId);
+    let st = await pickStudent({ classes: ex?.classes || ctx.exam.classes || [] });
+    let overwriteId = null;
+    while (st) {
+      const no = pad3(st.id);
+      const dupe = no === pad3(r0.number) ? null : store.findResult(exam, no, id);
+      if (!dupe) break;
+      const c = await duplicateDialog({ number: no, name: dupe.studentName || `${st.ad} ${st.soyad}`, score: dupe.score });
+      if (c === "cancel") return;
+      if (c === "overwrite") { overwriteId = dupe.id; break; }
+      st = await pickStudent({ classes: ex?.classes || [] });
+    }
+    if (!st) return;
+    if (overwriteId) store.removeResult(overwriteId);
+    const r = store.updateResult(id, { number: pad3(st.id), studentName: `${st.ad} ${st.soyad}`, className: st.sinif });
+    render();
+    if (!sync.configured()) return;
+    store.updateResult(id, { sync: "pending" });
+    try {
+      const o = await sync.sendOne(r, { overwrite: true });
+      ctx.toast(o.status === "error" ? `No ${r.number}: Google hatası – ${o.message}` : `No ${r.number}: Google'da güncellendi.`);
+    } catch (err) {
+      store.updateResult(id, { sync: "error", syncMsg: err.message });
+      ctx.toast(err.network ? "İnternet yok; güncelleme Bekleyenler'de." : err.message);
+    }
+    render();
+  }
   $("btn-clear-res").onclick = () => { if (store.loadResults().length && confirm("Tüm sonuçlar silinsin mi?")) { store.clearResults(); render(); } };
 
   $("btn-csv").onclick = () => {

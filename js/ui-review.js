@@ -2,6 +2,7 @@ import * as store from "./storage.js";
 import * as sync from "./sync.js";
 import * as omr from "./omr.js";
 import { OPTS, readSheet, grade, answerString, applyGold } from "./grading.js";
+import { duplicateDialog, pickStudent, pad3 } from "./dialogs.js";
 
 const COL = { g: "#16a34a", r: "#dc2626", o: "#f59e0b", b: "#2563eb", p: "#7c3aed" };
 
@@ -85,7 +86,7 @@ export function init(ctx) {
     nw.textContent = warns.join(" ");
   }
 
-  let student = null;
+  let student = null, pinned = null;
   function updateNumber() {
     const v = $("student-no").value;
     $("btn-save").disabled = v.length !== 3;
@@ -94,7 +95,7 @@ export function init(ctx) {
     box.className = "stu";
     if (purpose === "key" || v.length !== 3) { box.hidden = true; return; }
     const sel = ctx.exam.classes || [];
-    student = store.findStudent(v, sel);
+    student = pinned && pad3(pinned.id) === v ? pinned : store.findStudent(v, sel);
     box.hidden = false;
     if (!student) {
       const has = store.loadRoster().students.length;
@@ -110,7 +111,7 @@ export function init(ctx) {
   }
 
   $("thr").oninput = (e) => { store.saveThreshold(Number(e.target.value)); const keep = $("student-no").value, auto = numberText(); compute(); if (keep === auto || keep === "") { $("student-no").value = numberText(); } updateNumber(); };
-  $("student-no").oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 3); updateNumber(); };
+  $("student-no").oninput = (e) => { pinned = null; e.target.value = e.target.value.replace(/\D/g, "").slice(0, 3); updateNumber(); };
 
   $("gold-seg").onclick = (e) => {
     const b = e.target.closest("[data-gold]"); if (!b) return;
@@ -124,28 +125,51 @@ export function init(ctx) {
   $("btn-discard").onclick = () => { sheet = null; ctx.show("scan"); };
 
   $("btn-save").onclick = async () => {
-    const no = $("student-no").value;
-    const e = ctx.exam;
-    const cfg = store.loadConfig();
+    const e = ctx.exam, cfg = store.loadConfig(), btn = $("btn-save");
     if (sync.configured() && !e.name.trim()) return ctx.toast("Google'a göndermek için Sınav Adı gerekli (Sınav sekmesi).");
+    btn.disabled = true;
+    let dupe = null, no;
+    try {
+      for (;;) {
+        no = $("student-no").value;
+        dupe = store.findResult(e, no);
+        if (!dupe) break;
+        const choice = await duplicateDialog({ number: no, name: dupe.studentName || (student ? `${student.ad} ${student.soyad}` : ""), score: dupe.score });
+        if (choice === "cancel") return;
+        if (choice === "overwrite") break;
+        const st = await pickStudent({ classes: e.classes });
+        if (st) assign(st);
+      }
+    } finally { updateNumber(); }
     const gd = applyGold(graded.correct, e.count, gold);
-    const rec = store.addResult({
+    const fields = {
       examId: e.id, examName: e.name, className: student?.sinif || (e.classes?.length === 1 ? e.classes[0] : ""), studentName: student ? `${student.ad} ${student.soyad}` : "", date: e.date, count: e.count, number: no,
       answers: answerString(read, e.count), key: Array.from({ length: e.count }, (_, i) => e.key[i] || "-").join(""),
       correct: graded.correct, wrong: graded.wrong, blank: graded.blank, score: gd.score, gold,
-      sync: sync.configured() && cfg.auto ? "pending" : "none",
-    });
+      sync: sync.configured() && cfg.auto ? "pending" : "none", syncMsg: "",
+    };
+    const rec = dupe ? store.updateResult(dupe.id, fields) : store.addResult(fields);
     sheet = null; ctx.show("scan");
-    ctx.toast(`No ${no} kaydedildi. Sıradaki kâğıdı okutun.`);
+    ctx.toast(`No ${no} ${dupe ? "güncellendi" : "kaydedildi"}. Sıradaki kâğıdı okutun.`);
     if (rec.sync === "pending") {
       try {
-        const s = await sync.sendOne(rec);
+        const s = await sync.sendOne(rec, dupe ? { overwrite: true } : {});
         ctx.toast(s.status === "error" ? `No ${no}: Google hatası – ${s.message}` : `No ${no}: ${s.message || "Google'a gönderildi"}`);
       } catch (err) {
         ctx.toast(err.network ? `No ${no} kaydedildi; internet yok, Bekleyenler'de.` : `No ${no}: ${err.message}`);
         store.updateResult(rec.id, { sync: "error", syncMsg: err.message });
       }
     }
+  };
+
+  function assign(st) {
+    pinned = st;
+    $("student-no").value = pad3(st.id);
+    updateNumber();
+  }
+  $("btn-pick").onclick = async () => {
+    const st = await pickStudent({ classes: ctx.exam.classes });
+    if (st) assign(st);
   };
 
   $("btn-apply-key").onclick = () => {
@@ -168,7 +192,8 @@ export function init(ctx) {
     $("thr").value = store.loadThreshold();
     $("btn-save").hidden = p === "key";
     $("btn-apply-key").hidden = p !== "key";
-    $("student-no").closest("label").hidden = p === "key";
+    pinned = null;
+    $("no-row").hidden = p === "key";
     compute();
     $("student-no").value = numberText();
     updateNumber();

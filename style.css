@@ -3,7 +3,11 @@
 html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 body{min-height:100vh;padding:calc(max(10px,env(safe-area-inset-top,0px)) + 46px) 0 calc(68px + var(--sa))}
 .top{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:max(10px,env(safe-area-inset-top,0px)) 14px 8px;background:#111827;border-bottom:1px solid var(--line)}
-.top h1{margin:0;font-size:18px}
+.top h1{margin:0;font-size:16px;white-space:nowrap}
+.top{gap:8px}
+.prof-sel{min-width:0;max-width:44vw;font-size:13px;font-weight:600;padding:4px 6px;color:var(--txt);background:#334155;border:1px solid var(--line);border-radius:99px;margin-left:auto}
+.prof-sel.wide{max-width:none;width:100%;padding:10px;font-size:16px;border-radius:10px;margin:0 0 8px}
+.row2{display:flex;gap:8px}.row2 .btn{padding:10px 6px;font-size:14px}
 .pill{font-size:12px;padding:3px 9px;border-radius:99px;background:#334155}
 .pill-ok{background:#14532d}.pill-wait{background:#78350f}.pill-err{background:#7f1d1d}
 main{max-width:640px;margin:0 auto;padding:10px 12px}
@@ -37,8 +41,30 @@ input[type=range]{width:100%;margin-top:8px}
 .krow b{width:22px;text-align:right;font-size:14px;color:var(--mut);margin-right:4px}
 .krow button{flex:1;min-width:0;height:40px;font-size:15px;font-weight:600;color:var(--txt);background:#0f172a;border:1px solid var(--line);border-radius:8px}
 .krow button.on{background:var(--ok);border-color:var(--ok)}
-.cam-frame{position:relative;width:100%;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3}
+#screen-scan .seg{margin-bottom:6px;gap:6px}
+#screen-scan .seg button{padding:8px 4px;font-size:14px}
+#screen-scan .banner{margin-bottom:6px;padding:6px 10px}
+.cam-frame{position:relative;width:100%;background:#000;border-radius:12px;overflow:hidden;
+  height:max(240px,calc(100dvh - max(10px,env(safe-area-inset-top)) - 46px - 68px - env(safe-area-inset-bottom) - 170px))}
+#scan-banner:not([hidden])~.cam-box .cam-frame{height:max(240px,calc(100dvh - max(10px,env(safe-area-inset-top)) - 46px - 68px - env(safe-area-inset-bottom) - 215px))}
 .cam-frame video,.cam-frame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.cam-bar{display:flex;align-items:center;gap:8px;margin-top:6px}
+.cam-bar .status{flex:1;margin:0;min-height:0;font-size:13px;text-align:left;line-height:1.25}
+.cam-bar .btn{width:auto;flex:0 0 auto;padding:10px 22px;font-weight:600}
+.no-row{display:flex;align-items:flex-end;gap:8px}
+.no-row label{flex:1;min-width:0}
+.no-row .btn{width:auto;flex:0 0 auto;padding:12px 10px;font-size:14px}
+.modal{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center}
+.modal-box{width:100%;max-width:520px;max-height:85dvh;display:flex;flex-direction:column;gap:10px;background:#1e293b;color:var(--txt);border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+.modal-head{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.modal-x{background:none;border:0;color:var(--mut);font-size:20px;padding:4px 8px}
+.pick-q{width:100%;padding:12px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:#0f172a;color:var(--txt)}
+.pick-list{overflow-y:auto;display:flex;flex-direction:column;gap:4px;min-height:120px}
+.pick-row{display:flex;align-items:center;gap:10px;text-align:left;padding:10px;font-size:15px;color:var(--txt);background:#0f172a;border:1px solid var(--line);border-radius:10px}
+.pick-row.sel{border-color:var(--pri)}
+.pick-row b{width:34px}.pick-row span{flex:1}.pick-row small{color:var(--mut)}
+.modal-actions{display:flex;flex-direction:column;gap:8px}
+.pick-btn{font-size:12px;padding:3px 6px;color:var(--txt);background:#334155;border:0;border-radius:6px;white-space:nowrap}
 .status{min-height:22px;margin:8px 2px;font-size:15px;text-align:center}
 .status.err{color:#fca5a5}.status.good{color:#86efac}
 .file-btn{position:relative;overflow:hidden}.file-btn input{position:absolute;inset:0;opacity:0;width:100%}

@@ -17,6 +17,7 @@
 <body data-screen="exam">
 <header class="top">
   <h1>Optik Okuyucu</h1>
+  <select id="prof-top" class="prof-sel" aria-label="Öğretmen profili"></select>
   <span id="cv-status" class="pill pill-wait">OpenCV bekleniyor…</span>
 </header>
 
@@ -81,8 +82,10 @@
         <video id="video" playsinline autoplay muted></video>
         <canvas id="overlay"></canvas>
       </div>
-      <p id="scan-status" class="status">Hazır.</p>
-      <button id="btn-shoot" class="btn btn-primary big" type="button">Tara</button>
+      <div class="cam-bar">
+        <p id="scan-status" class="status">Hazır.</p>
+        <button id="btn-shoot" class="btn btn-primary" type="button">Tara</button>
+      </div>
     </div>
 
     <div id="file-box" class="file-box" hidden>
@@ -102,9 +105,12 @@
       <span><i class="dot o"></i>Boş/Çift</span><span><i class="dot b"></i>Numara</span>
     </div>
     <div class="card">
-      <label>Okul No (3 hane)
-        <input id="student-no" type="text" inputmode="numeric" maxlength="3" pattern="[0-9]*" autocomplete="off">
-      </label>
+      <div id="no-row" class="no-row">
+        <label>Okul No (3 hane)
+          <input id="student-no" type="text" inputmode="numeric" maxlength="3" pattern="[0-9]*" autocomplete="off">
+        </label>
+        <button type="button" id="btn-pick" class="btn btn-secondary">Öğrenci Seç / Değiştir</button>
+      </div>
       <div id="stu-info" class="stu" hidden></div>
       <p id="no-warn" class="warn" hidden></p>
       <div class="seg gold-seg" id="gold-seg">
@@ -175,6 +181,16 @@
   <!-- Ayarlar -->
   <section id="screen-settings" class="screen" hidden>
     <div class="card">
+      <h2>Öğretmen Profili</h2>
+      <select id="prof-set" class="prof-sel wide" aria-label="Öğretmen profili"></select>
+      <div class="row2">
+        <button id="btn-prof-rename" class="btn btn-secondary" type="button">Adı Düzenle</button>
+        <button id="btn-prof-add" class="btn btn-secondary" type="button">+ Yeni Profil</button>
+        <button id="btn-prof-del" class="btn btn-danger" type="button">Sil</button>
+      </div>
+      <p class="hint">Her profilin sınavları, sonuçları, öğrenci listesi ve Google bağlantısı ayrı saklanır.</p>
+    </div>
+    <div class="card">
       <h2>Google E-Tablolar Bağlantısı</h2>
       <label>Apps Script Web App URL <input id="cfg-url" type="text" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" autocapitalize="off"></label>
       <label>Gizli Anahtar (API_TOKEN) <input id="cfg-token" type="password" autocomplete="off"></label>
@@ -185,7 +201,7 @@
       <p id="cfg-status" class="hint"></p>
       <p class="hint">Bilgiler yalnızca bu cihazın tarayıcısında saklanır.</p>
     </div>
-    <p id="app-version" class="version">Sürüm: v8</p>
+    <p id="app-version" class="version">Sürüm: v10</p>
   </section>
 </main>
 

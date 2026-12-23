@@ -24,7 +24,6 @@ export function init(ctx) {
     say("Kamera açılıyor…");
     try {
       await cam.start();
-      $("cam-frame").style.aspectRatio = `${video.videoWidth || 4} / ${video.videoHeight || 3}`;
       stable = 0; last = null;
       say("Formu çerçeveye alın; dört köşe işaretçisi görünsün.");
       schedule();

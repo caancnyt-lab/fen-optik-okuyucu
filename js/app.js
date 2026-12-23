@@ -6,6 +6,7 @@ import * as review from "./ui-review.js";
 import * as results from "./ui-results.js";
 import * as analysis from "./ui-analysis.js";
 import * as settings from "./ui-settings.js";
+import * as profile from "./ui-profile.js";
 
 const $ = (id) => document.getElementById(id);
 const pill = $("cv-status");
@@ -67,6 +68,7 @@ async function main() {
   hooks.results = results.init(ctx);
   hooks.analysis = analysis.init(ctx);
   hooks.settings = settings.init(ctx);
+  profile.init(ctx);
 
   document.querySelectorAll("#nav button").forEach((b) => (b.onclick = () => {
     if (b.dataset.screen === "scan") ctx.purpose = "student";
