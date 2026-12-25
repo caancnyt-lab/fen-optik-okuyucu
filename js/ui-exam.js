@@ -27,11 +27,13 @@ export function init(ctx) {
     $("exam-count").textContent = `(${list.length})`;
     $("exam-list").innerHTML = list.map((e) => `
       <div class="ex${e.id === ctx.exam.id ? " on" : ""}" data-id="${e.id}">
-        <button type="button" class="ex-main" data-act="open">
-          <b>${esc(e.name || "Adsız sınav")}</b>
-          <small>${esc(e.date)} · ${e.count} soru · ${e.form === "yatay" ? "Yatay" : "Dikey"} form · ${esc(e.classes.join(", ") || "sınıf yok")}</small>
-          <small class="ex-n">👥 ${store.examResultCount(e)} öğrenci okundu</small>
-        </button>
+        <div class="ex-col">
+          <button type="button" class="ex-main" data-act="open">
+            <b>${esc(e.name || "Adsız sınav")}</b>
+            <small>${esc(e.date)} · ${e.count} soru · ${e.form === "yatay" ? "Yatay" : "Dikey"} form · ${esc(e.classes.join(", ") || "sınıf yok")}</small>
+          </button>
+          <button type="button" class="ex-n" data-act="results" title="Sonuçları aç">👥 ${store.examResultCount(e)} öğrenci okundu ›</button>
+        </div>
         <button type="button" class="ex-btn" data-act="dup" title="Çoğalt" aria-label="Çoğalt">⧉</button>
         <button type="button" class="ex-btn" data-act="del" title="Sil" aria-label="Sil">🗑</button>
       </div>`).join("");
@@ -49,6 +51,7 @@ export function init(ctx) {
     const id = b.closest(".ex").dataset.id, e = store.listExams().find((x) => x.id === id);
     if (!e) return;
     if (b.dataset.act === "open") activate(store.setActiveExam(id));
+    else if (b.dataset.act === "results") { activate(store.setActiveExam(id)); ctx.show("results"); }
     else if (b.dataset.act === "dup") { activate(store.duplicateExam(e)); scheduleBackup(); }
     else if (confirm(`"${e.name || "Adsız sınav"}" sınavı silinsin mi?\nOkunmuş öğrenci kayıtları (Sonuçlar) silinmez.`)) {
       activate(store.deleteExam(id));

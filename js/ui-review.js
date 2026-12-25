@@ -1,6 +1,7 @@
 import * as store from "./storage.js";
 import * as sync from "./sync.js";
 import * as omr from "./omr.js";
+import * as paperStore from "./paper-store.js";
 import { OPTS, readSheet, grade, answerString, applyGold, serializeKey } from "./grading.js";
 import { duplicateDialog, pickStudent, pad3 } from "./dialogs.js";
 
@@ -149,6 +150,8 @@ export function init(ctx) {
       sync: sync.configured() && cfg.auto ? "pending" : "none", syncMsg: "",
     };
     const rec = dupe ? store.updateResult(dupe.id, fields) : store.addResult(fields);
+    // İşaretli kâğıt görselini sessizce sakla (başarısızlık ana kaydı engellemez)
+    try { paperStore.savePaper(e.id, no, canvas); } catch { /* sessiz */ }
     sheet = null; ctx.show("scan");
     ctx.toast("✓ Kaydedildi");
     if (rec.sync === "pending") {
